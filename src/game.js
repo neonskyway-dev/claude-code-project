@@ -26,6 +26,12 @@ export class Game{
   turnAround(){if(this.lookLock||this.paused||this.spin||(this.state!=='play'&&this.state!=='finale'))return;const a=wrap(this.p.yaw),back=Math.abs(a)<Math.PI/2;
     this.spin={t:0,d:back?.95:.75,yaw:back?(a>0?Math.PI-a:-Math.PI-a):-a,pitch:-this.p.pitch,k:0};this.lookAcc=9}
   spinStep(dt){const s=this.spin;if(!s)return;if(this.lookLock){this.spin=null;return}s.t+=dt;const k=ease(clamp(s.t/s.d));this.p.yaw+=s.yaw*(k-s.k);this.p.pitch+=s.pitch*(k-s.k);s.k=k;if(k>=1)this.spin=null}
+  // いま振り返ると始まる拍。行き止まりの拍(6・10)は壁の側が受け持つ
+  nextBeat(d){let b=this.beat+1;while(b+2<10&&d>=Dn[b+2])b++;if(b===6)b=this.gate>1?7:0;return this.gate===1&&b>5||b>9||d<Dn[b]?0:b}
+  // 演出が用意できたら、まず背後の物音で誘う。文字の案内はその4m先から。3回続けて応じない人には、もう出さない
+  invite(d){const nb=this.nextBeat(d);if(!nb||this.silence||this.gateFront||this.look_.state!=='front'||this.dark<.5||this.lookLock)return;
+    if(this.invited!==nb&&d>Dn[nb]+1){this.invited=nb;this.invD=d;const n=['step3','creak1','drag','creak2','thud','','bone1','step5','bone3'][nb-1];if(n)this.au.play(n,{pos:[(nb%2?.5:-.5),.9,this.p.z+[9,8,8,7,6,6,5,4,2.5][nb-1]],g:.9,wet:1})}
+    if(this.invited===nb&&this.invD>0&&d>Dn[nb]+15){this.ign++;this.invD=-1}}
   /* いま出すべき案内を1つだけ選ぶ */
   guideId(dt){const p=this.p,lk=this.look_,F=this.finale,d=this.dist;if(this.needClick)return 'click';
     this.idleT=Math.hypot(p.vx,p.vz)>.3?0:(this.idleT||0)+dt;this.awayT=Math.abs(wrap(p.yaw))>1?(this.awayT||0)+dt:0;
@@ -34,7 +40,7 @@ export class Game{
     const sealed=this.scene&&(this.scene.beat===6||this.scene.beat===10);
     if(this.awayT>(lk.count<2?2.4:sealed?3.4:4.5))return 'front';if(this.awayT>1)return '';
     if(d<3.2)return 'walk';if(this.gateFront&&this.gateT>1)return 'gate';if((this.lookAcc||0)<.4)return 'look';
-    if(this.idleT>5)return 'walk';if(lk.count===0&&d>8&&d<24)return 'turn';if(!this.ran&&d>27&&d<36)return 'run';const g=d-Math.max(0,this.lastLookD);if(lk.count<6&&g>42&&g<56&&d<182&&!this.silence&&!this.gateFront)return 'turn';return ''}
+    if(this.idleT>5)return 'walk';const nb=this.nextBeat(d);if(nb&&!this.silence&&!this.gateFront&&this.ign<3&&d>Dn[nb]+5&&d<Dn[nb]+15)return 'turn';if(!this.ran&&d>27&&d<36)return 'run';return ''}
   after(t,f){this.timers.push({t,f})}
   tween(d,f,done){this.tweens.push({d,t:0,f,done})}
   slot(){return Math.floor(-this.p.z/L)}
@@ -52,7 +58,7 @@ export class Game{
   start(){
     this.onUI.title(false);document.body.style.cursor='none';S.runs++;save();this.clear();this.au.uncut();this.state='play';this.w.reset(S.runs*31+(R()*1e4|0));this.w.capB=-14;this.w.capF=GATE1;
     Object.assign(this.p,{x:0,z:-1.2,vx:0,vz:0,yaw:0,pitch:0,h:1.62,ph:0});this.sm.yaw=this.sm.pitch=0;this.maxD=1.2;this.look_.reset();this.beat=0;this.gate=1;this.gateT=0;this.hold=0;this.sinceLook=9;this.lastLookD=-9;this.cues=this.makeCues();this.chairSeen=false;this.mimic=[];this.still=9;this.longDone=0;this.silence=0;
-    const r=rng(S.runs*17+3);this.fill=['clean','dado','prints','exts','dead','stripe','tiny','chairs'].sort(()=>r()-.5);this.black_=0;this.dark=0;this.after(.7,()=>{this.dark=1;this.au.play('click',{g:.8});this.tween(1.2,t=>this.black_=t)});this.lookAcc=0;this.ran=false;
+    const r=rng(S.runs*17+3);this.fill=['clean','dado','prints','exts','dead','stripe','tiny','chairs'].sort(()=>r()-.5);this.black_=0;this.dark=0;this.after(.7,()=>{this.dark=1;this.au.play('click',{g:.8});this.tween(1.2,t=>this.black_=t)});this.lookAcc=0;this.ran=false;this.ign=0;this.invited=0;this.invD=-1;
   }
   /* ================= 背後の舞台づくり ================= */
   b0(){const o=-this.p.z-this.slot()*L;return this.slot()-(o>1.25?1:2)}      // 死角に入っている一番近い背後のスロット
@@ -72,7 +78,7 @@ export class Game{
       if(at1)b=6;else if(at2)b=10;else{while(b+2<10&&d>=Dn[b+2])b++;if(b===6)b=this.gate>1?7:0;if(this.gate===1&&b>5)b=0;if(b>9||d<Dn[b])b=0}
       hideProps();if(b){this.beat=b;sc=this['beat'+b]()}else sc=this.filler()}
     if(this.beat)this.mora(this.beat);this.scene=sc||{};if(this.beat>0){this.overI=this.slot();this.overB=this.b0();const v=this.scene.over??.22;this.over=1;this.tween(.28,t=>{if(this.over!=null)this.over=mix(1,v,t)*(R()<.25?.6:1)})}this.w.dirty=true}
-  seeBack(){const s=this.scene||{},lk=this.look_;this.lastLookD=this.dist;const au=this.au;
+  seeBack(){this.ign=0;this.invD=-1;const s=this.scene||{},lk=this.look_;this.lastLookD=this.dist;const au=this.au;
     au.t.cic=0;if(this.beat>0||this.dist>4){au.t.rate=.93-.012*this.beat;au.t.room=2;au.t.bed1=.5+.05*this.beat}
     if(this.gate<3){const c=this.slot();for(let i=c+2;i<c+20;i++)this.w.slots.delete(i);this.w.seed+=1;this.w.dirty=true}   // 前方も、見ていない間に別の廊下になる
     if(lk.snap&&this.beat>1){this.shake=.35;this.torchF=.15;au.play('sheet',{g:.12,lp:900});if(s.snap)s.snap()}               // 急に振り返ると、整う前の世界を見てしまう
@@ -223,6 +229,7 @@ export class Game{
     if(this.maxD-d>7.5&&!this.flip&&!this.lookLock&&this.gate<3&&d>3){this.flip=true;this.dark=0;this.torchF=0;au.play('lampoff',{g:1});au.cut();this.after(.75,()=>{ // 戻ったはずの道が、進むべき道になっている
         const c=this.slot(),o=-p.z-c*L;p.z=-(c*L+(L-o));p.yaw+=Math.PI;this.sm.yaw+=Math.PI;p.vx*=-1;p.vz*=-1;p.x*=-1;for(let i=c-14;i<c+20;i++)w.slots.delete(i);w.seed+=3;w.capB=-14;this.hideE();w.chairs.forEach(c=>c.g.visible=false);w.exts.forEach(c=>c.g.visible=false);w.men.forEach(m=>m.g.visible=false);this.menSync=false;w.mora.forEach(m=>m.visible=false);w.W.set(1,0,0,0);w.voidB=false;w.dirty=true;this.scene=null;const log=lk.log,n=lk.count;log.push({t:Math.max(1,lk.backT),snap:false,ang:180});lk.state='front';lk.staged=false;lk.ang=0;this.maxD=this.dist;this.sinceLook=0;this.dieB=1e9;au.t.room=0;au.t.rate=1;this.after(.25,()=>{this.dark=1;au.uncut(.8);au.play('click',{g:.8});this.flip=false;if(this.beat)this.whisper(this.beat)})})}
     if(lk.state==='front'&&!this.lookLock&&this.dark>.5){for(let i=0;i<this.cues.length;i++){const c=this.cues[i];if(d>=c.d){if(c.f()===1)break;this.cues.splice(i,1);break}}}
+    this.invite(d);
     // 背景音の推移
     au.t.cic=lk.state==='back'||this.silence||this.sinceLook<3?0:clamp((74-d)/40);
     if(lk.state==='front'&&au.t.cover===0){const q=d<45?0:d<92?1:d<150?2:3;au.t.hum=[.55,.5,.42,.3][q];if(!this.silence){au.t.bed0+=([.95,.8,.55,.35][q]-au.t.bed0)*dt*.6;au.t.bed2+=([0,.1,.35,.75][q]-au.t.bed2)*dt*.4}const s=w.slots.get(this.slot());if(s)au.t.room=s.mod==='E'||s.mod==='H'?1:this.gateFront&&this.gate===1?3:0}
