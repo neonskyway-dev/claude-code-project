@@ -14,7 +14,7 @@ const SLOPE=[[0,.42],[55,.34],[72,.40],[90,.95],[160,1.0],[185,.5]];
 const lerpT=(T,x)=>{let i=0;while(i<T.length-1&&x>T[i+1][0])i++;const a=T[i],b=T[Math.min(i+1,T.length-1)],k=b===a?0:clamp((x-a[0])/(b[0]-a[0]));return a.slice(1).map((v,j)=>v+(b[j+1]-v)*k)};
 export class World{
   constructor(g){this.g=g;this.A=g.A;this.seed=1;this.slots=new Map();this.capF=1e9;this.capB=-1;this.W=g.u.uW.value;this.items=[];this.flickT=0;this.mul=()=>1;this.skyDim=()=>1;this.soft=false;this.build()}
-  reset(seed){this.seed=seed;this.slots.clear();this.capF=1e9;this.capB=0;this.W.set(1,0,0,0);this.entity.g.visible=false;this.men.forEach(m=>m.g.visible=false);this.mora.forEach(m=>m.visible=false);this.prints.forEach(m=>m.visible=false);this.chairs.forEach(c=>c.g.visible=false);this.exts.forEach(c=>c.g.visible=false);this.sign.visible=false;this.shadow.visible=false;this.grip.g.visible=false;this.hands.visible=false;this.voidB=false;this.skyMul=1;this.dirty=true}
+  reset(seed){this.seed=seed;this.fig=null;this.slots.clear();this.capF=1e9;this.capB=0;this.W.set(1,0,0,0);this.entity.g.visible=false;this.men.forEach(m=>m.g.visible=false);this.mora.forEach(m=>m.visible=false);this.prints.forEach(m=>m.visible=false);this.chairs.forEach(c=>c.g.visible=false);this.exts.forEach(c=>c.g.visible=false);this.sign.visible=false;this.shadow.visible=false;this.grip.g.visible=false;this.hands.visible=false;this.voidB=false;this.skyMul=1;this.dirty=true}
   /* ---------- スロット ---------- */
   gen(i){const r=rng(this.seed*7919+i*104729);r();const d=i*L,act=d<45?0:d<92?1:d<150?2:3;let mod='A';const q=r();
     if(i>1){if(act===0)mod=q<.18?'A2':q<.34?'B':q<.5?'C':q<.6?'D':'A';else if(act===1)mod=q<.16?'A2':q<.33?'B':q<.5?'C':q<.63?'D':q<.76?'E':q<.84?'H':'A';else mod=q<.12?'A2':q<.3?'B':q<.48?'C':q<.58?'D':q<.76?'E':q<.86?'H':'A'}
@@ -83,7 +83,7 @@ export class World{
       k*=this.mul(i,s);k*=1+.02*Math.sin(t*37+i*9);v.set(l.c[0]*k,l.c[1]*k,l.c[2]*k);s.lv=k}
     // 窓の外
     for(let i=cur-17;i<=cur+17;i++){const n=((i%LN)+LN)%LN,K=g.sky[n],S=g.sunC[n];if(i<this.capB||i>=this.capF){K.set(0,0,0);S.set(0,0,0);continue}const s=this.get(i),c=s.sky||lerpT(SKY,Math.max(0,i*L+2.5)),k=(this.skyMul??1)*this.skyDim(i);K.set(c[0]*k,c[1]*k,c[2]*k);if(s.mod==='B'||s.mod==='E')S.set(0,0,0);else S.copy(K).multiplyScalar(s.sun??6.5)}
-    const sl=this.slope??lerpT(SLOPE,Math.max(0,-pz))[0];g.u.uSunD.value.set(-1,sl,-.30).normalize();
+    const sl=this.slope??lerpT(SLOPE,Math.max(0,-pz))[0];g.u.uFig.value.set(...(this.fig||[1,0]));g.u.uSunD.value.set(-1,sl,-.30).normalize();
     const oc=g.oc;oc[0].set(g.cam.position.x,pz,1.70,.20);[this.entity,...this.men.slice(0,3)].forEach((o,i)=>o.g.visible?oc[i+1].set(o.x,o.z,i?1.74:2.18,i?.21:.36):oc[i+1].set(0,0,0,0));
     // 灯のグロー(縮んだ空間に合わせる)
     const gl=g.p.gl.value,gc=g.p.gc.value,q=this._q||(this._q=new T.Vector3());for(let n=0;n<12;n++){const i=cur-6+n+(this.fwd?3:-3)*1,v=g.lamps[((i%LN)+LN)%LN];this.warp(0,2.46,-i*L-2.5,q);gl[n].set(q.x,q.y,q.z,v.x+v.y>0?1:0);gc[n].copy(v)}

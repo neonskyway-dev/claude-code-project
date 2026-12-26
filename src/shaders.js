@@ -2,7 +2,7 @@ export const LN=48;
 export const LIB=/*glsl*/`
 precision highp float;precision highp int;precision highp sampler2DArray;
 #define PI 3.14159265
-uniform vec3 uLamp[${LN}],uSky[${LN}],uSunC[${LN}];uniform vec3 uSunD;uniform vec4 uOc[5];uniform float uTime,uAmb;uniform vec3 uCam;
+uniform vec3 uLamp[${LN}],uSky[${LN}],uSunC[${LN}];uniform vec3 uSunD;uniform vec2 uFig;uniform vec4 uOc[5];uniform float uTime,uAmb;uniform vec3 uCam;
 uniform vec3 uTP,uTD,uTC;uniform vec4 uTK;            // 懐中電灯: 位置/向き/色, (cosOuter,cosInner,ambientFill,shadow)
 uniform sampler2D uSh;uniform mat4 uShM;
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -14,7 +14,9 @@ vec3 skyC(int s){return uSky[((s%${LN})+${LN})%${LN}];}vec3 sunC(int s){return u
 float paneW(vec2 zy,float w){float z=fract(-zy.x/5.)*5.;z=z>2.5?5.-z:z;float y=zy.y;float a=smoothstep(.13-w,.13+w,z)*smoothstep(2.42+w,2.42-w,z);if(a<=0.)return 0.;
  float k=(z-.12)/.5775,d=abs(fract(k+.5)-.5)*.5775,h=(k>1.5&&k<2.5)?.032:.012;a*=smoothstep(h-w,h+w,d);
  float r=abs(fract((y-.88)/.38+.5)-.5)*.38;float m=smoothstep(.90-w,.90+w,y)*smoothstep(2.0+w,2.0-w,y)*smoothstep(.012-w,.012+w,r),t=smoothstep(2.14-w,2.14+w,y)*smoothstep(2.5+w,2.5-w,y);return a*max(m,t);}
-vec3 sun(vec3 p){float t=(p.x+1.33)/max(-uSunD.x,.01);if(t<0.)return vec3(0.);vec3 q=p+uSunD*t;if(q.y>2.6)return vec3(0.);int s=int(floor(-q.z/5.));vec3 c=sunC(s);if(c.r+c.b<=0.)return c;float v=paneW(q.zy,.004+t*.010);
+// 窓の外に並ぶ人影(uFig=範囲)。硝子にも、差し込む光にも同じ形で落ちる
+float figs(int s,vec2 zy,float w){if(float(s)<uFig.x||float(s)>uFig.y)return 1.;vec2 q=vec2(fract(zy.x/2.5+.5+.02)*2.5-1.25,zy.y);q.x+=.10*sin(floor(zy.x/2.5+.52)*2.3);float hd=(length((q-vec2(0.,1.74))/vec2(.17,.215))-1.)*.18,nk=max(abs(q.x)-.08,abs(q.y-1.52)-.12),sh=max(abs(q.x)-.40+.30*smoothstep(1.28,1.50,q.y),q.y-1.50);return smoothstep(-w,w,min(hd,min(nk,sh)));}
+vec3 sun(vec3 p){float t=(p.x+1.33)/max(-uSunD.x,.01);if(t<0.)return vec3(0.);vec3 q=p+uSunD*t;if(q.y>2.6)return vec3(0.);int s=int(floor(-q.z/5.));vec3 c=sunC(s);if(c.r+c.b<=0.)return c;float v=paneW(q.zy,.004+t*.010)*figs(s,q.zy,.015+t*.02);
  v*=.72+.28*vn(q.zy*vec2(5.,3.)+3.);
  for(int i=0;i<5;i++){if(uOc[i].w<=0.)continue;vec2 e=uOc[i].xy-p.xz,d=normalize(uSunD.xz);float u=dot(e,d);if(u<0.)continue;float hh=p.y+uSunD.y*u/length(uSunD.xz);float r=uOc[i].w*(hh>uOc[i].z-.34?.42:1.);v*=mix(1.,smoothstep(r-.05,r+.05,abs(e.x*d.y-e.y*d.x)),step(hh,uOc[i].z));}
  return c*v;}
@@ -65,6 +67,7 @@ void main(){
   vec2 g=vP.zy;vec3 rd=-V;rd.yz+=(vec2(vn(g*vec2(3.1,2.3)),vn(g*vec2(2.7,3.7)+9.))-.5)*.10;rd=normalize(rd);vec3 C=skyC(vS);vec3 c=outside(vP,rd,C);float fr=fbm(g*vec2(2.1,1.4)+5.),dirt=smoothstep(.35,.95,fbm(g*3.+2.)+.35*smoothstep(1.35,.88,vP.y));
   c=mix(c,C*.40*(.7+.6*fr),dirt*.36);c*=1.-.30*smoothstep(.45,.85,fbm(g*vec2(14.,5.)+8.));c*=mix(.55,1.,smoothstep(0.,.10,min(abs(fract((fract(-vP.z/5.)*5.-(fract(-vP.z/5.)>.5?2.57:.12))/.5775+.5)-.5),.5)));
   if(vB.z>.5){vec2 q=vec2(vP.z+5.*float(vS)+3.7,vP.y-1.0);float d=min(length((q-vec2(0.,.98))/vec2(.20,.25))-1.,max(abs(q.x)-.26-.12*clamp(.8-q.y,0.,1.),q.y-.78)*4.);c*=mix(.10,1.,smoothstep(-.15,.55,d));}
+  c*=mix(.05,1.,figs(vS,vP.zy,.05));
   vec3 R=reflect(-V,Ng);float F=.04+.96*pow(1.-max(dot(Ng,V),0.),5.);vec3 sp=vec3(0.);for(int i=-1;i<=1;i++)sp+=lampSpec(vP,normalize(Ng+vec3(0.,(vn(g*3.)-.5)*.03,(vn(g*2.7+4.)-.5)*.03)),V,.09,vec3(.05),vS+i,1.);
   o=vec4(c*(1.-F*.8)+sp+torch(vP,Ng,V,vec3(.012),.12,vec3(.05)),1.);return;}
  float bw=1.;      // 腰板・天井・柱の木目

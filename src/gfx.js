@@ -9,7 +9,7 @@ export class Gfx{
     this.shRT=new T.WebGLRenderTarget(1024,1024,{depthTexture:new T.DepthTexture(1024,1024,T.UnsignedIntType)});this.shRT.depthTexture.minFilter=this.shRT.depthTexture.magFilter=T.NearestFilter;
     this.reRT=new T.WebGLRenderTarget(512,512,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
     const V3=n=>Array.from({length:n},()=>new T.Vector3());this.lamps=V3(LN);this.sky=V3(LN);this.sunC=V3(LN);this.oc=Array.from({length:5},()=>new T.Vector4());
-    const u=this.u={uLamp:{value:this.lamps},uSky:{value:this.sky},uSunC:{value:this.sunC},uSunD:{value:new T.Vector3(-1,.4,-.3).normalize()},uOc:{value:this.oc},uTime:{value:0},uAmb:{value:.004},uCam:{value:new T.Vector3()},uTP:{value:new T.Vector3()},uTD:{value:new T.Vector3(0,0,-1)},uTC:{value:new T.Vector3()},uTK:{value:new T.Vector4(.80,.965,.006,1)},uSh:{value:this.shRT.depthTexture},uShM:{value:new T.Matrix4()},
+    const u=this.u={uLamp:{value:this.lamps},uSky:{value:this.sky},uSunC:{value:this.sunC},uFig:{value:new T.Vector2(1,0)},uSunD:{value:new T.Vector3(-1,.4,-.3).normalize()},uOc:{value:this.oc},uTime:{value:0},uAmb:{value:.004},uCam:{value:new T.Vector3()},uTP:{value:new T.Vector3()},uTD:{value:new T.Vector3(0,0,-1)},uTC:{value:new T.Vector3()},uTK:{value:new T.Vector4(.80,.965,.006,1)},uSh:{value:this.shRT.depthTexture},uShM:{value:new T.Matrix4()},
       uW:{value:new T.Vector4(1,0,0,0)},uPl:{value:0},uAlb:{value:A.alb},uNrm:{value:A.nrm},uLm:{value:A.lm},uLS:{value:A.lmScale},uWS:{value:A.wScale},uMir:{value:0},uRef:{value:1},uRefl:{value:this.reRT.texture},uRes:{value:new T.Vector2()}};
     this.depthMat=new T.MeshBasicMaterial({side:T.DoubleSide});
     this.mods={};
