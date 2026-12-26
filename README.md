@@ -3,7 +3,9 @@
 夕暮れの木造校舎の廊下を歩くだけの、一人称3D短編ホラー。所要3〜6分。ゲームオーバーなし、エンディングは1つ。
 
 ## 遊び方
-このリポジトリには完成ファイルを含めていません。まず `npm install && npm run build` を実行し、できた `dist/index.html` をPCのブラウザ(Chrome / Edge / Firefox / Safariの最新版、WebGL2)で開くだけ。サーバーもネット接続も不要。**ヘッドホン推奨。**
+**ブラウザで遊ぶ: https://neonskyway-dev.github.io/claude-code-project/**
+
+手元で動かす場合: このリポジトリには完成ファイルを含めていません。まず `npm install && npm run build` を実行し、できた `dist/index.html` をPCのブラウザ(Chrome / Edge / Firefox / Safariの最新版、WebGL2)で開くだけ。サーバーもネット接続も不要。**ヘッドホン推奨。**
 
 | 操作 | |
 |---|---|
