@@ -1,0 +1,104 @@
+// 廊下(スロット列)・扉・文字・存在・人物・小道具。背後のスロットは見られていない間に書き換えられる。
+import {T,LN} from './gfx.js';import {LIB} from './shaders.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+export const L=5,HW=1.3;
+export const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const col=(g,c=[1,1,1])=>{const n=g.attributes.position.count,a=new Uint8Array(n*4);for(let i=0;i<n;i++){a[i*4]=c[0]*255;a[i*4+1]=c[1]*255;a[i*4+2]=c[2]*255;a[i*4+3]=255}g.setAttribute('color',new T.BufferAttribute(a,4,true));return g};
+const box=(x0,y0,z0,x1,y1,z1,c)=>{const g=new T.BoxGeometry(x1-x0,y1-y0,z1-z0);g.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);return col(g,c)};
+const plane=(w,h)=>col(new T.PlaneGeometry(w,h));
+const LAMP=[1.0,.74,.42];
+// 進むほど日が落ちる。夕焼け → 残照 → 月 → 紅
+const SKY=[[0,.52,.175,.052],[32,.42,.100,.036],[56,.27,.065,.055],[78,.085,.060,.105],[98,.060,.092,.160],[150,.045,.070,.130],[176,.10,.032,.045],[192,.34,.022,.012],[240,.28,.014,.009]];
+const SLOPE=[[0,.42],[55,.34],[72,.40],[90,.95],[160,1.0],[185,.5]];
+const lerpT=(T,x)=>{let i=0;while(i<T.length-1&&x>T[i+1][0])i++;const a=T[i],b=T[Math.min(i+1,T.length-1)],k=b===a?0:clamp((x-a[0])/(b[0]-a[0]));return a.slice(1).map((v,j)=>v+(b[j+1]-v)*k)};
+export class World{
+  constructor(g){this.g=g;this.A=g.A;this.seed=1;this.slots=new Map();this.capF=1e9;this.capB=-1;this.W=g.u.uW.value;this.items=[];this.flickT=0;this.mul=()=>1;this.skyDim=()=>1;this.soft=false;this.build()}
+  reset(seed){this.seed=seed;this.slots.clear();this.capF=1e9;this.capB=0;this.W.set(1,0,0,0);this.entity.g.visible=false;this.men.forEach(m=>m.g.visible=false);this.mora.forEach(m=>m.visible=false);this.prints.forEach(m=>m.visible=false);this.chairs.forEach(c=>c.g.visible=false);this.exts.forEach(c=>c.g.visible=false);this.sign.visible=false;this.shadow.visible=false;this.grip.g.visible=false;this.hands.visible=false;this.voidB=false;this.skyMul=1;this.dirty=true}
+  /* ---------- スロット ---------- */
+  gen(i){const r=rng(this.seed*7919+i*104729);r();const d=i*L,act=d<45?0:d<92?1:d<150?2:3;let mod='A';const q=r();
+    if(i>1){if(act===0)mod=q<.18?'A2':q<.34?'B':q<.5?'C':q<.6?'D':'A';else if(act===1)mod=q<.16?'A2':q<.33?'B':q<.5?'C':q<.63?'D':q<.76?'E':q<.84?'H':'A';else mod=q<.12?'A2':q<.3?'B':q<.48?'C':q<.58?'D':q<.76?'E':q<.86?'H':'A'}
+    const p=[0,.18,.36,.52][act],off=i>3&&r()<p,br=[1,.86,.70,.55][act]*(.85+.3*r()),fl=!off&&i>3&&r()<[.0,.14,.26,.36][act];
+    const warm=act>2?[1.0,.50,.24]:LAMP;
+    return{i,mod,pat:0,decay:clamp([.1,.35,.65,.95][act]+(r()-.5)*.2),seed:r()*50,line:0,lamp:{c:warm,on:off?0:br,fl,v:1},door:{a:0,win:r()<.12&&act<3?.16:0,num:i}}}
+  get(i){let s=this.slots.get(i);if(!s){s=this.gen(i);this.slots.set(i,s)}return s}
+  set(i,o){const s=this.get(i);if(o.lamp){s.lamp={...s.lamp,...o.lamp}}if(o.door)s.door={...s.door,...o.door};for(const k in o)if(k!=='lamp'&&k!=='door')s[k]=o[k];this.dirty=true;return s}
+  regen(i){this.slots.delete(i);this.dirty=true;return this.get(i)}
+  isDoor(s){return s.mod==='B'||s.mod==='C'}
+  /* ---------- 構築 ---------- */
+  build(){const g=this.g,A=this.A,sc=g.scene;
+    // 扉
+    const G=[],pn=[.95,.95,.95],b4=(x0,y0,x1,y1,t=.017,c=pn)=>G.push(box(x0,y0,-t,x1,y1,t,c));b4(0,0,.07,1.95);b4(.85,0,.92,1.95);b4(.07,1.87,.85,1.95);b4(.07,.86,.85,.93);b4(.07,0,.85,.09);b4(.07,.46,.85,.51,.014);b4(.07,.09,.85,.86,.007,[.8,.8,.8]);b4(.07,.93,.85,1.87,.004);
+    for(const x of [.33,.59])b4(x-.009,.93,x+.009,1.87,.013);for(const y of [1.243,1.557])b4(.07,y-.009,.85,y+.009,.013);G.push(box(.018,.90,-.0185,.05,1.04,.0185,[.03,.03,.03]));
+    const dg=mergeGeometries(G.map(x=>x.index?x.toNonIndexed():x));
+    const num=(p)=>{const m=g.mat({decal:true,map:A.decal,tint:[.02,.02,.018],rough:.8,op:.85}),me=g.mesh(plane(.072,.09),m,false);me.renderOrder=3;p.add(me);return me};
+    this.doors=Array.from({length:22},()=>{const m=g.mat({layer:5,sc:.9,win:true,rough:.5}),o=new T.Group(),lf=g.mesh(dg,m),fx=g.mesh(dg,m);o.add(lf,fx);const n1=num(o),n2=num(o);sc.add(o);o.visible=false;return{o,lf,fx,n1,n2,m}});
+    // 突き当たりの壁
+    const wg=plane(2.62,2.80);wg.translate(0,1.40,0);const fr=mergeGeometries([box(-1.12,1.0,0,1.12,1.06,.03),box(-1.12,2.06,0,1.12,2.12,.03),box(-1.12,1.0,0,-1.06,2.12,.03),box(1.06,1.0,0,1.12,2.12,.03),box(-1.0,.965,0,1.0,1.0,.09),box(-1.3,0,0,1.3,.11,.02),box(-.62,1.0,.03,-.55,1.018,.045,[6,6,5].map(()=>1)),box(-1.3,2.3,0,1.3,2.37,.025)].map(x=>x.toNonIndexed())),bd=plane(2.12,1.0);bd.translate(0,1.56,.006);
+    const cap=()=>{const G=g.mesh(wg,g.mat({layer:3,sc:.62,rough:.5})),a=g.mesh(fr,g.mat({layer:5,sc:.9,rough:.4})),b=g.mesh(bd,g.mat({tint:[.016,.030,.023],rough:.6}));a.material.uniforms.uShift=b.material.uniforms.uShift=G.material.uniforms.uShift;G.add(a,b);sc.add(G);return G};this.capMF=cap();this.capMB=cap();this.capMB.rotation.y=Math.PI;
+    // 文字と手形
+    const dec=(w,h,uv,tint,op=1)=>{const m=g.mat({decal:true,map:A.decal,tint,rough:.55,op}),me=g.mesh(plane(w,h),m,false);m.uniforms.uUV.value.set(uv[0],uv[1]+uv[3],uv[2],-uv[3]);me.renderOrder=2;me.visible=false;sc.add(me);return me};
+    const MI=[0,1,2,3,4,5,6,7,4,0],q=.25;this.mora=MI.map(k=>dec(2.9,1.22,[k%4*q,(k/4|0)*q,q,q],[.50,.022,.016],.95));
+    this.prints=Array.from({length:46},()=>dec(.36,.36,[0,.75,.25,.25],[.20,.014,.010],.92));this.sign=dec(2.0,.5,[0,.5,1,.25],[.40,.39,.34],.95);
+    // 椅子・消火器
+    const blob=(()=>{const n=64,d=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const r=Math.hypot(x-31.5,y-31.5)/32;d[(y*n+x)*4]=255*Math.pow(clamp(1-r),1.4)}const t=new T.DataTexture(d,n,n);t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;return t})();
+    this.blob=(w,h,op)=>{const m=g.mat({decal:true,map:blob,tint:[0,0,0],rough:1,op}),me=g.mesh(plane(w,h),m,false);me.rotation.x=-Math.PI/2;me.position.y=.004;me.renderOrder=1;return me};
+    const prop=(geo,tex,rough,w,h,o={})=>{const m=g.mat({map:tex||undefined,rough,...o}),G=new T.Group(),me=g.mesh(geo,m);G.add(me,this.blob(w,h,.8));G.visible=false;sc.add(G);return{g:G,mats:[m],x:0,z:0,ry:0,y:0}};
+    const cb=(a,b,c,d,e,f,k=1)=>box(a,b,c,d,e,f,[k,k,k].map(v=>Math.min(1,v*.95))).toNonIndexed(),cg=[cb(-.19,.40,-.18,.19,.422,.20),cb(-.18,.355,-.17,.18,.40,-.15,.8),cb(-.18,.355,.16,.18,.40,.18,.8),cb(-.18,.67,-.196,.18,.76,-.180),cb(-.18,.52,-.194,.18,.57,-.178),cb(-.16,.16,-.012,.16,.185,.012,.8)];for(const x of [-.175,.175]){cg.push(cb(x-.016,0,-.20,x+.016,.79,-.168),cb(x-.016,0,.155,x+.016,.40,.187),cb(x-.012,.15,-.17,x+.012,.18,.16,.8),cb(x-.012,.36,-.17,x+.012,.40,.16,.8))}
+    const chairG=mergeGeometries(cg);this.chairs=Array.from({length:9},()=>prop(chairG,null,.45,.8,.8,{layer:5,sc:1.3}));this.exts=Array.from({length:12},()=>prop('daruma',A.tex.daruma,.34,.5,.5));
+    // 存在
+    const E=this.entity={g:new T.Group(),mats:[],x:0,z:0,ry:Math.PI,y:0,fingers:0};const cloth=g.mat({layer:7,sc:2.6,rough:.80,tint:[.34,.28,.30]}),skin=g.mat({skin:true,rough:.35}),f0=g.mat({map:A.tex.face0,rough:.34}),f1=g.mat({map:A.tex.face1,rough:.34});E.mats=[cloth,skin,f0,f1];
+    const add=(p,n,m)=>{const x=g.mesh(n,m);p.add(x);return x};add(E.g,'body',cloth);E.nk=new T.Group();E.g.add(E.nk);
+    E.hd=new T.Group();E.hd.scale.setScalar(1.10);E.hd.position.set(0,1.97,-.03);E.hd.rotation.set(-.10,Math.PI,0);E.nk.add(E.hd);E.h0=add(E.hd,'head0',f0);E.h1=add(E.hd,'head1',f1);add(E.hd,'hood',cloth);E.h1.visible=false;
+    E.hR=[];E.hL=[];const hp=(o,s)=>{o.position.set(s*.125,.90,.425);o.rotation.set(-.24,0,Math.PI-s*.20);o.scale.set(s*1.02,1.02,1.02)};for(const s of [1,-1]){const c=add(E.g,'cuff',cloth);hp(c,s);c.rotation.x=-.66}for(let k=0;k<6;k++){const a=add(E.g,'hand'+k,skin),b=add(E.g,'hand'+k,skin);hp(a,1);hp(b,-1);E.hR.push(a);E.hL.push(b)}
+    E.bl=this.blob(1.5,1.5,.9);E.g.add(E.bl);E.g.visible=false;sc.add(E.g);this.fingers(0);
+    // 前を歩く人
+    this.men=Array.from({length:4},()=>{const j=g.mat({layer:7,sc:3.4,rough:.85,tint:[.30,.31,.36]}),h=g.mat({rough:.55}),tr=g.mat({layer:7,sc:3.4,rough:.85,tint:[.34,.33,.33]}),M={g:new T.Group(),mats:[j,h,tr],x:0,z:0,ry:0,y:0,ph:0};M.top=new T.Group();M.g.add(M.top);add(M.top,'mtorso',j);add(M.top,'mhands',h);M.head=new T.Group();M.head.add(g.mesh('mhead',h));M.top.add(M.head);M.lg=[1,-1].map(s=>{const a=new T.Group();a.position.set(s*.095,.87,0);a.add(g.mesh('mthigh',tr));const b=new T.Group();b.position.set(0,-.42,0);b.add(g.mesh('mshin',tr));a.add(b);M.g.add(a);return[a,b]});
+      const tg=new T.CylinderGeometry(.018,.024,.17,10);tg.rotateX(Math.PI/2);tg.translate(.205,1.10,-.33);M.top.add(g.mesh(col(tg,[.03,.03,.03]),h));M.g.add(this.blob(.8,.8,.85));M.g.visible=false;sc.add(M.g);return M});
+    // 目を覆う手 / 差し伸べる手(カメラの子)
+    this.hands=new T.Group();const hm=this.hm=g.mat({skin:true,rough:.42,emi:[.008,.0065,.005]});this.hl=g.mesh('handcover',hm,false);this.hr=g.mesh('handcover',hm,false);this.hr.scale.x=-1;this.hands.add(this.hl,this.hr);this.hands.visible=false;g.cam.add(this.hands);
+    const gm=g.mat({skin:true,rough:.45});this.grip={g:new T.Group(),mats:[gm],x:0,z:0,ry:0,y:0};const gh=this.gh=g.mesh('handgrip',gm);gh.matrixAutoUpdate=false;gh.matrix.makeBasis(new T.Vector3(0,-1,0),new T.Vector3(0,0,1),new T.Vector3(-1,0,0));this.grip.g.add(gh);sc.add(this.grip.g);
+    // 二つ目の影
+    const c=document.createElement('canvas');c.width=256;c.height=512;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,256,512);x.filter='blur(5px)';x.fillStyle='#d00';const fig=(cx,w,h,arm)=>{x.beginPath();x.ellipse(cx,512-h+w*.4,w*.26,w*.42,0,0,7);x.fill();x.beginPath();x.moveTo(cx-w*.12,512-h+w*.7);x.lineTo(cx-w*.62,512-h+w*1.15);x.lineTo(cx-w*(arm?.95:.6),512-h*.42);x.lineTo(cx-w*.42,512-h*.35);x.lineTo(cx-w*.34,512);x.lineTo(cx+w*.34,512);x.lineTo(cx+w*.42,512-h*.35);x.lineTo(cx+w*(arm?.95:.6),512-h*.42);x.lineTo(cx+w*.62,512-h+w*1.15);x.lineTo(cx+w*.12,512-h+w*.7);x.fill()};fig(150,56,300,0);
+    const mk=()=>{const t=new T.CanvasTexture(c);t.flipY=true;return t};const m1=g.mat({decal:true,map:mk(),tint:[0,0,0],rough:1,op:.8});fig(92,62,490,1);const m2=g.mat({decal:true,map:mk(),tint:[0,0,0],rough:1,op:.8});
+    this.shadow=g.mesh(plane(2.2,5),m1,false);this.shadow.userData={m1,m2};this.shadow.rotation.x=-Math.PI/2;this.shadow.renderOrder=1;this.shadow.visible=false;sc.add(this.shadow);
+    // 塵
+    const n=150,pp=new Float32Array(n*3),r=rng(5);for(let i=0;i<n;i++){pp[i*3]=r()*2.5-1.25;pp[i*3+1]=r()*2.6;pp[i*3+2]=r()*9}
+    const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(pp,3));this.dust=new T.Points(pg,new T.ShaderMaterial({glslVersion:T.GLSL3,transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:g.u,
+      vertexShader:LIB+`out float a;out vec3 c;void main(){vec3 p=position;p.x+=sin(uTime*.21+p.z*3.)*.12;p.y=mod(p.y-uTime*.018+sin(uTime*.3+p.x*5.)*.05,2.6);p.z=uCam.z+mod(p.z+uTime*.03-uCam.z,9.)-4.5;int s=int(floor(-p.z/5.));vec3 l=uLamp[((s%${LN})+${LN})%${LN}];float d=distance(p,vec3(0.,2.46,-5.*float(s)-2.5));vec3 t=p-uTP;float dt=length(t);c=l*.06/(d*d+.3)+uTC*.010*smoothstep(.86,.99,dot(t/dt,uTD))/(dt*dt+.8)+sun(p)*.05;vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(5./-v.z,1.,5.);a=smoothstep(.2,.6,-v.z);}`,
+      fragmentShader:`precision highp float;in float a;in vec3 c;out vec4 o;void main(){float r=length(gl_PointCoord-.5);o=vec4(c*a*smoothstep(.5,.1,r),1.);}`}));this.dust.frustumCulled=false;sc.add(this.dust);
+  }
+  fingers(n){const E=this.entity;E.fingers=n;const a=Math.min(5,n),b=clamp(n-5,0,5);E.hR.forEach((h,k)=>h.visible=k===a);E.hL.forEach((h,k)=>h.visible=k===b)}
+  // 0=背を向けている 1=首だけがこちらを向いた
+  turn(t,mouth=false){const E=this.entity;E.nk.rotation.y=t*Math.PI;E.hd.rotation.x=-.10+t*.10;E.h0.visible=!mouth;E.h1.visible=mouth}
+  /* ---------- 歪みを考慮した配置 ---------- */
+  warp(x,y,z,o){const W=this.W,d=z-this.g.u.uPl.value-1.4;if(d<=0){o.set(x,y,z);return 0}const s=clamp(d/3),a=W.y*d*s*s*(3-2*s),c=Math.cos(a),n=Math.sin(a),q=y-1.35;o.set(x*c-q*n+W.w*d*d,x*n+q*c+1.35-W.z*d*d,this.g.u.uPl.value+1.4+d*W.x);return a}
+  put(o){const a=this.warp(o.x,o.y||0,o.z,o.g.position);o.g.rotation.set(0,o.ry||0,0);if(a)o.g.rotateOnWorldAxis(this.Z||(this.Z=new T.Vector3(0,0,1)),a);for(const m of o.mats)m.uniforms.uShift.value.set(0,0,o.z-o.g.position.z,-a)}
+  wallDecal(m,side,y,z,rot=0){m.position.set(side*1.292,y,z);m.rotation.set(0,-side*Math.PI/2,0);m.rotateZ(rot);m.userData.b=[side*1.292,y,z,side,rot];m.visible=true}
+  update(pz,t,dt){
+    const cur=Math.floor(-pz/L),g=this.g;g.u.uPl.value=pz;
+    // 灯
+    const E=[];for(let i=cur-17;i<=cur+17;i++){const v=g.lamps[((i%LN)+LN)%LN];if(i<this.capB||i>=this.capF){v.set(0,0,0);continue}const s=this.get(i),l=s.lamp;let k=l.on;
+      if(l.fl&&k>0){l.t=(l.t??0)-dt;if(l.t<=0){l.v=l.v>.5?(Math.random()<.5?.08:.35):1;l.t=l.v>.5?(Math.random()<.3?.05+Math.random()*.1:.6+Math.random()*3):.03+Math.random()*.11}k*=this.soft?.7+.3*l.v:l.v}
+      k*=this.mul(i,s);k*=1+.02*Math.sin(t*37+i*9);v.set(l.c[0]*k,l.c[1]*k,l.c[2]*k);s.lv=k}
+    // 窓の外
+    for(let i=cur-17;i<=cur+17;i++){const n=((i%LN)+LN)%LN,K=g.sky[n],S=g.sunC[n];if(i<this.capB||i>=this.capF){K.set(0,0,0);S.set(0,0,0);continue}const s=this.get(i),c=s.sky||lerpT(SKY,Math.max(0,i*L+2.5)),k=(this.skyMul??1)*this.skyDim(i);K.set(c[0]*k,c[1]*k,c[2]*k);if(s.mod==='B'||s.mod==='E')S.set(0,0,0);else S.copy(K).multiplyScalar(s.sun??6.5)}
+    const sl=this.slope??lerpT(SLOPE,Math.max(0,-pz))[0];g.u.uSunD.value.set(-1,sl,-.30).normalize();
+    const oc=g.oc;oc[0].set(g.cam.position.x,pz,1.70,.20);[this.entity,...this.men.slice(0,3)].forEach((o,i)=>o.g.visible?oc[i+1].set(o.x,o.z,i?1.74:2.18,i?.21:.36):oc[i+1].set(0,0,0,0));
+    // 灯のグロー(縮んだ空間に合わせる)
+    const gl=g.p.gl.value,gc=g.p.gc.value,q=this._q||(this._q=new T.Vector3());for(let n=0;n<12;n++){const i=cur-6+n+(this.fwd?3:-3)*1,v=g.lamps[((i%LN)+LN)%LN];this.warp(0,2.46,-i*L-2.5,q);gl[n].set(q.x,q.y,q.z,v.x+v.y>0?1:0);gc[n].copy(v)}
+    if(this.dirty||cur!==this.cur){this.cur=cur;this.dirty=false;this.rebuild(cur)}
+    const near=(o)=>o.visible!==false;
+    for(const d of this.doors)if(d.o.visible){const s=this.get(d.i);d.cur+=(s.door.a-d.cur)*(1-Math.exp(-dt*(s.door.sp||3)));const lft=s.mod==='B',q=lft?-1:1,ry=(lft?1:-1)*Math.PI/2,sl=Math.min(1,Math.max(0,d.cur))*.84;d.lf.position.set(q*1.352,.012,(lft?-1.59:-2.51)-sl);d.fx.position.set(q*1.392,.012,lft?-2.49:-3.41);d.lf.rotation.y=d.fx.rotation.y=ry;this.put({g:d.o,mats:[d.m,d.n1.material,d.n2.material],x:0,z:-d.i*L});if(d.o.position.z!==-d.i*L){/* 縮んだ空間では扉も薄くなる */d.o.scale.z=Math.max(.12,this.W.x)}else d.o.scale.z=1}
+    for(const a of [this.mora,this.prints])for(const m of a)if(m.visible){const b=m.userData.b,r=this.warp(b[0],b[1],b[2],m.position);m.rotation.set(0,-b[3]*Math.PI/2,0);m.rotateZ(b[4]);if(r)m.rotateOnWorldAxis(this.Z||(this.Z=new T.Vector3(0,0,1)),r);m.scale.x=b[2]-pz>1.4?Math.max(.1,this.W.x):1;m.material.uniforms.uShift.value.set(0,0,b[2]-m.position.z,-r)}
+    for(const o of [this.entity,this.grip,...this.men,...this.chairs,...this.exts])if(o.g.visible)this.put(o);
+    const F=this.capF<1e8,f=-this.capF*L;this.capMF.visible=F;this.capMF.position.z=f+.001;this.capMB.visible=this.capB>cur-16&&!this.voidB;const bz=-this.capB*L-.001;if(this.capMB.visible){const r=this.warp(0,0,bz,this.capMB.position);this.capMB.rotation.set(0,Math.PI,0);if(r)this.capMB.rotateOnWorldAxis(this.Z||(this.Z=new T.Vector3(0,0,1)),r);this.capMB.material.uniforms.uShift.value.set(0,0,bz-this.capMB.position.z,-r)}
+    this.hm.uniforms.uK.value.y=.42;
+  }
+  rebuild(cur){const g=this.g,n={};for(const m in g.mods)n[m]=0;let di=0;
+    for(const d of this.doors)d.o.visible=false;
+    for(let i=Math.max(cur-16,this.capB);i<Math.min(cur+17,this.capF);i++){const s=this.get(i),nx=this.get(i+1),a=g.mods[s.mod].geometry.attributes,k=n[s.mod]++;a.iS.array[k]=i;a.iA.array.set([s.pat,s.decay,0,s.seed],k*4);a.iB.array.set([s.line,s.lineE??nx.line,s.fig||0,0],k*4);
+      if(this.isDoor(s)&&di<this.doors.length){const d=this.doors[di++];d.o.visible=true;if(d.i!==i||d.mod!==s.mod){d.i=i;d.mod=s.mod;d.cur=s.door.a}const w=s.door.win;d.m.uniforms.uEmi.value.set(w,w*.86,w*.55);const L=s.mod==='B',N=((s.door.num%100)+100)%100;[[d.n1,N/10|0,-1],[d.n2,N%10,1]].forEach(([m,v,o])=>{m.position.set(L?-1.286:1.286,1.625,(L?-1.43:-3.57)+(L?-1:1)*o*.034);m.rotation.y=L?Math.PI/2:-Math.PI/2;const u=.25+(v%5)*.0996,y=.75+(v/5|0)*.125;m.material.uniforms.uUV.value.set(u,y+.125,.0996,-.125)})}}
+    for(const m in g.mods){const G=g.mods[m].geometry;G.instanceCount=n[m];g.mods[m].visible=n[m]>0;for(const k of ['iS','iA','iB'])G.attributes[k].needsUpdate=true}}
+  walkMan(M,v,dt){M.ph+=v*dt*4.1;const w=clamp(v/.9),p=M.ph;M.lg.forEach(([a,b],k)=>{const s=Math.sin(p+k*Math.PI),c=Math.cos(p+k*Math.PI);a.rotation.x=s*.46*w;b.rotation.x=-Math.max(0,c*.75+.12)*w});M.top.position.y=Math.abs(Math.cos(p))*.022*w;M.top.rotation.z=Math.sin(p)*.018*w;M.top.rotation.y=Math.sin(p)*.05*w}
+}

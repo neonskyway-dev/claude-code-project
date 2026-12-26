@@ -1,0 +1,16 @@
+{
+  "name": "do-not-look-back",
+  "version": "1.0.0",
+  "description": "振り返るな - 3D短編ホラー",
+  "scripts": {
+    "test": "node test/play.mjs",
+    "build": "node build.mjs",
+    "start": "npx --yes http-server dist -p 8080 -o"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  },
+  "type": "module"
+}

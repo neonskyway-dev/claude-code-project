@@ -1,0 +1,7 @@
+import sys,numpy as np; from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh; from PIL import Image
+def view(p,yaw,pitch=0.,S=520,zoom=1.):
+    g=np.load(p); v=g['v'];t=g['idx'];c=v.min(0)*.5+v.max(0)*.5; R=np.linalg.norm(v.max(0)-v.min(0))/2/zoom; sc=rs.EmbreeScene(); TriangleMesh(sc,v[t].astype('f4'))
+    f=np.array([np.sin(yaw)*np.cos(pitch),np.sin(pitch),np.cos(yaw)*np.cos(pitch)]); r=np.array([np.cos(yaw),0,-np.sin(yaw)]); u=np.cross(f,r); X,Y=np.meshgrid(np.linspace(-R,R,S),np.linspace(R,-R,S)); o=c+f*R*4+X[...,None]*r+Y[...,None]*u; o=o.reshape(-1,3).astype('f4'); h=sc.run(o,np.broadcast_to((-f).astype('f4'),o.shape).copy(),output=1); k=h['primID']>=0; T=t[h['primID'][k]]; a,b=h['u'][k][:,None],h['v'][k][:,None]; n=g['n'][T]; n=n[:,0]*(1-a-b)+n[:,1]*a+n[:,2]*b; n/=np.linalg.norm(n,axis=1)[:,None]+1e-9; cc=g['c'][T]; cc=cc[:,0]*(1-a-b)+cc[:,1]*a+cc[:,2]*b; l=(r*.6+u*.6+f*.5); l/=np.linalg.norm(l); s=np.clip(n@l,0,1)*.95+.10*cc[:,3]; im=np.full((S*S,3),.10); im[k]=np.clip(cc[:,:3]*s[:,None]*1.3,0,1)**(1/2.2); return (im.reshape(S,S,3)*255).astype('u1')
+O=sys.argv[1]; V=[]
+for a in sys.argv[2:]: q=a.split(':'); V.append(view(q[0],np.radians(float(q[1])),np.radians(float(q[2]) if len(q)>2 else 0),zoom=float(q[3]) if len(q)>3 else 1.))
+n=min(4,len(V)); V+= [np.zeros_like(V[0])]*(-len(V)%n); Image.fromarray(np.concatenate([np.concatenate(V[i:i+n],1) for i in range(0,len(V),n)],0)).save(O)
