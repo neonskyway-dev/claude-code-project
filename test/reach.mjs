@@ -1,3 +1,3 @@
 import {open,shot,run} from './h.mjs';const {b,p,err}=await open();
-await p.evaluate(()=>{const G=__G;G.start();G.w.reset(11);G.beat=9;G.gate=2;G.p.z=-198;G.cues=[];G.look_.log=[];G.look_.count=0;G.beginFinale(0)});await run(p,12);await shot(p,'g0');
+await p.evaluate(()=>{const G=__G;G.start();G.w.reset(11);G.beat=9;G.gate=2;G.p.z=-233;G.cues=[];G.look_.log=[];G.look_.count=0;G.beginFinale(0)});await run(p,12);await shot(p,'g0');
 await p.evaluate(()=>{const G=__G;G.p.z=G.man.z+1.9});await run(p,.6,{KeyW:1});console.log(await p.evaluate(()=>{const G=__G;return JSON.stringify([G.finale.ph,G.black_,G.dark,G.p,G.shake,G.g.cam.position.toArray(),G.g.p.exp_.value,G.g.u.uTC.value.toArray(),G.g.u.uTD.value.toArray(),G.man.z])}));await shot(p,'g1');await run(p,1.5);await shot(p,'g2');await run(p,.7);await shot(p,'g3');await run(p,.5);await shot(p,'g4');console.log(await p.evaluate(()=>[__G.black_,__G.state]),err.slice(0,4));await b.close();

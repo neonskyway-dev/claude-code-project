@@ -6,7 +6,8 @@ await Promise.all([0,1,2].map(async q=>{const mine=names.filter((_,i)=>i%3===q);
    const s0=G.scareTurn.bind(G);G.scareTurn=d=>{ev.push('頭'+(d>0?'後':'前')+'@'+t.toFixed(0));s0(d)};const h0=G.scareHands.bind(G);G.scareHands=()=>{ev.push('手@'+t.toFixed(0));h0()};
    while(t<900&&G.state!=='title'&&!(G.state==='end'&&G.canLeave)){t+=D;pt+=D;const fin=G.state==='finale';
      if(o.rnd){if(ph==='walk'&&Math.random()<D/5){ph='turn';pt=0;y0=G.p.yaw;hold=Math.random()*6;turn=.15+Math.random();o.back=Math.random()<.3}}else if(ph==='walk'&&pt>every&&!G.lookLock){ph='turn';pt=0;y0=G.p.yaw}
-     if(ph==='turn'){if(!G.lookLock)G.p.yaw+=(o.ang||Math.PI)/turn*D;if(pt>=turn){ph='hold';pt=0}}else if(ph==='hold'){if(pt>hold){ph='ret';pt=0}}else if(ph==='ret'){const a=((G.p.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;if(!G.lookLock)G.p.yaw-=Math.sign(a)*Math.min(Math.abs(a),3.14/turn*D);if(Math.abs(a)<.02){ph='walk';pt=0}}
+     if(ph==='turn'){if(!G.lookLock)G.p.yaw+=(o.ang||Math.PI)/turn*D;if(pt>=turn){ph='hold';pt=0}}else if(ph==='hold'){if(pt>hold){ph='ret';pt=0}}else if(ph==='ret'){const a=((G.p.yaw-(G.path||0)+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;if(!G.lookLock)G.p.yaw-=Math.sign(a)*Math.min(Math.abs(a),3.14/turn*D);if(Math.abs(a)<.02){ph='walk';pt=0}}
+     if(ph==='walk'&&!G.lookLock&&(G.inZone||G._z2)){const a=((G.p.yaw-(G.path||0)+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;G.p.yaw-=Math.sign(a)*Math.min(Math.abs(a),5*D);G._z2=G.inZone||Math.abs(a)>.02}
      G.keys.KeyW=(ph==='walk'&&!(o.stop&&pt<3))||(ph==='hold'&&o.back)?1:0;if(o.rnd&&Math.random()<.01)G.joy=[Math.random()*2-1,0];
      G.frame(D);if(G.beat&&!seen.has(G.beat)){seen.add(G.beat);log.push(G.beat+'@'+t.toFixed(0)+'s/'+G.dist.toFixed(0)+'m')}
      if(!isFinite(G.p.z)||!isFinite(G.p.yaw))return n+' NaN';}

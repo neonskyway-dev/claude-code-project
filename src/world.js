@@ -2,6 +2,10 @@
 import {T,LN} from './gfx.js';import {LIB} from './shaders.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export const L=5,HW=1.3;
+// 元の道のりに差し込んだ区間 [元の位置, 長さ]。N=元の距離→実際の距離、O=その逆。空の色や出来事の表は元の距離で書いてある
+const INS=[[48,10],[126,15],[178,10]];
+export const N=o=>o+INS.reduce((a,[p,l])=>a+(p<=o?l:0),0),O=d=>{let a=0;for(const [p,l] of INS){if(d<p+a)return d-a;if(d<p+a+l)return p;a+=l}return d-a};
+const wob=z=>.055*Math.sin(z*1.31)+.030*Math.sin(z*3.7+1)+.012*Math.sin(z*9.1);
 export const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const col=(g,c=[1,1,1])=>{const n=g.attributes.position.count,a=new Uint8Array(n*4);for(let i=0;i<n;i++){a[i*4]=c[0]*255;a[i*4+1]=c[1]*255;a[i*4+2]=c[2]*255;a[i*4+3]=255}g.setAttribute('color',new T.BufferAttribute(a,4,true));return g};
@@ -14,15 +18,28 @@ const SLOPE=[[0,.42],[55,.34],[72,.40],[90,.95],[160,1.0],[185,.5]];
 const lerpT=(T,x)=>{let i=0;while(i<T.length-1&&x>T[i+1][0])i++;const a=T[i],b=T[Math.min(i+1,T.length-1)],k=b===a?0:clamp((x-a[0])/(b[0]-a[0]));return a.slice(1).map((v,j)=>v+(b[j+1]-v)*k)};
 export class World{
   constructor(g){this.g=g;this.A=g.A;this.seed=1;this.slots=new Map();this.capF=1e9;this.capB=-1;this.W=g.u.uW.value;this.items=[];this.flickT=0;this.mul=()=>1;this.skyDim=()=>1;this.soft=false;this.build()}
-  reset(seed){this.seed=seed;this.fig=null;this.slots.clear();this.capF=1e9;this.capB=0;this.W.set(1,0,0,0);this.entity.g.visible=false;this.men.forEach(m=>m.g.visible=false);this.mora.forEach(m=>m.visible=false);this.prints.forEach(m=>m.visible=false);this.chairs.forEach(c=>c.g.visible=false);this.exts.forEach(c=>c.g.visible=false);this.sign.visible=false;this.shadow.visible=false;this.grip.g.visible=false;this.hands.visible=false;this.voidB=false;this.skyMul=1;this.dirty=true}
+  reset(seed){this.seed=seed;this.fig=null;this.clearZones();this.slots.clear();this.capF=1e9;this.capB=0;this.W.set(1,0,0,0);this.entity.g.visible=false;this.men.forEach(m=>m.g.visible=false);this.mora.forEach(m=>m.visible=false);this.prints.forEach(m=>m.visible=false);this.chairs.forEach(c=>c.g.visible=false);this.exts.forEach(c=>c.g.visible=false);this.sign.visible=false;this.shadow.visible=false;this.grip.g.visible=false;this.hands.visible=false;this.voidB=false;this.skyMul=1;this.dirty=true}
   /* ---------- スロット ---------- */
-  gen(i){const r=rng(this.seed*7919+i*104729);r();const d=i*L,act=d<45?0:d<92?1:d<150?2:3;let mod='A';const q=r();
+  gen(i){const r=rng(this.seed*7919+i*104729);r();const d=O(i*L),act=d<45?0:d<92?1:d<150?2:3;let mod='A';const q=r();
     if(i>1){if(act===0)mod=q<.18?'A2':q<.34?'B':q<.5?'C':q<.6?'D':'A';else if(act===1)mod=q<.16?'A2':q<.33?'B':q<.5?'C':q<.63?'D':q<.76?'E':q<.84?'H':'A';else mod=q<.12?'A2':q<.3?'B':q<.48?'C':q<.58?'D':q<.76?'E':q<.86?'H':'A'}
     const p=[0,.18,.36,.52][act],off=i>3&&r()<p,br=[1,.86,.70,.55][act]*(.85+.3*r()),fl=!off&&i>3&&r()<[.0,.14,.26,.36][act];
     const warm=act>2?[1.0,.50,.24]:LAMP;
     return{i,mod,pat:0,decay:clamp([.1,.35,.65,.95][act]+(r()-.5)*.2),seed:r()*50,line:0,lamp:{c:warm,on:off?0:br,fl,v:1},door:{a:0,win:r()<.12&&act<3?.16:0,num:i}}}
   get(i){let s=this.slots.get(i);if(!s){s=this.gen(i);this.slots.set(i,s)}return s}
-  set(i,o){const s=this.get(i);if(o.lamp){s.lamp={...s.lamp,...o.lamp}}if(o.door)s.door={...s.door,...o.door};for(const k in o)if(k!=='lamp'&&k!=='door')s[k]=o[k];this.dirty=true;return s}
+  /* ---------- 曲がり角と、通り抜ける教室。keepの間は他の演出に形を書き換えさせない ---------- */
+  clearZones(k){const b=this.bend,r=this.room;this.keep??=new Set();const rm=(a,m)=>{for(const i of a){this.keep.delete(i);this.slots.delete(i)}if(m)m.visible=false};
+    if(b&&(k==null||b.k<k)){rm([b.k],this.yB);this.bend=null;this.leg=0}if(r&&(k==null||r.k+1<k)){rm([r.k,r.k+1],this.yR);this.room=null}this.dirty=true}
+  drop(i){if(!this.keep.has(i))this.slots.delete(i)}
+  yarn(key,k,pts){const z=-k*L,c=new T.CatmullRomCurve3(pts.map(([x,q],n)=>new T.Vector3(x+(n===0?wob(z):0),.008,z+q))),g=new T.TubeGeometry(c,pts.length*14,.0105,6);col(g,[1,1,1]);this[key]?.geometry.dispose();if(this[key])this[key].geometry=g;else{this[key]=this.g.mesh(g,this.g.mat({rough:.9,tint:[.70,.024,.026]}),false);this.g.scene.add(this[key])}this[key].visible=true}
+  placeBend(k){if(this.bend)this.clearZones(this.bend.k+1);this.set(k-1,{lineE:0});this.set(k,{mod:'K',line:9,lineE:9,lamp:{on:.8,fl:false}});this.set(k+1,{mod:'A',line:0,lamp:{on:.55,fl:false}});this.keep.add(k);this.bend={k};this.leg=0;
+    this.yarn('yB',k,[[0,.0],[.03,-.9],[.02,-1.6],[.25,-2.2],[.80,-2.52],[1.5,-2.44],[2.5,-2.5+wob(-(k+1)*L)]])}
+  placeRoom(k){this.set(k-1,{mod:'A',lineE:0});for(const i of [k,k+1]){this.set(i,{mod:i===k?'R':'N',line:9,lineE:9,decay:.75,sky:[.20,.27,.42],lamp:{on:.62,fl:false,c:[1,.80,.50]}});this.keep.add(i)}this.set(k+2,{mod:'A',line:0});this.room={k};
+    this.yarn('yR',k,[[0,0],[-.03,-1.1],[-.35,-1.95],[-1.3,-2.28],[-2.4,-2.16],[-3.25,-2.55],[-3.56,-3.6],[-3.42,-5],[-3.60,-6.4],[-3.30,-7.45],[-2.4,-7.95],[-1.3,-7.82],[-.4,-8.15],[.02,-9],[wob(-(k+2)*L),-10]])}
+  // 歩ける範囲(スロット先頭からの相対値 [x下,x上,z上,z下])と、進む道筋
+  zoneShape(i){const b=this.bend,r=this.room;
+    if(b&&this.leg===0&&i===b.k)return{k:b.k,rects:[[-.88,.88,9,-3.38],[-.88,3.6,-1.62,-3.38]],path:[[0,6],[0,-2.5],[8,-2.5]]};
+    if(r&&(i===r.k||i===r.k+1))return{k:r.k,rects:[[-.88,.88,9,-3.6],[-2,-.5,-1.95,-2.55],[-6.2,-1.75,-.7,-2.75],[-3.85,-3.17,-2.7,-7.6],[-6.2,-1.75,-7.35,-8.55],[-2,-.5,-7.55,-8.15],[-.88,.88,-5.4,-30]],path:[[0,6],[0,-2.25],[-3.5,-2.25],[-3.5,-7.85],[0,-7.85],[0,-30]]};return null}
+  set(i,o){const s=this.get(i);if(this.keep.has(i)){o={...o};for(const k of ['mod','line','lineE','pat','sky'])delete o[k]}if(o.lamp){s.lamp={...s.lamp,...o.lamp}}if(o.door)s.door={...s.door,...o.door};for(const k in o)if(k!=='lamp'&&k!=='door')s[k]=o[k];this.dirty=true;return s}
   regen(i){this.slots.delete(i);this.dirty=true;return this.get(i)}
   isDoor(s){return s.mod==='B'||s.mod==='C'}
   /* ---------- 構築 ---------- */
@@ -82,11 +99,11 @@ export class World{
       if(l.fl&&k>0){l.t=(l.t??0)-dt;if(l.t<=0){l.v=l.v>.5?(Math.random()<.5?.08:.35):1;l.t=l.v>.5?(Math.random()<.3?.05+Math.random()*.1:.6+Math.random()*3):.03+Math.random()*.11}k*=this.soft?.7+.3*l.v:l.v}
       k*=this.mul(i,s);k*=1+.02*Math.sin(t*37+i*9);v.set(l.c[0]*k,l.c[1]*k,l.c[2]*k);s.lv=k}
     // 窓の外
-    for(let i=cur-17;i<=cur+17;i++){const n=((i%LN)+LN)%LN,K=g.sky[n],S=g.sunC[n];if(i<this.capB||i>=this.capF){K.set(0,0,0);S.set(0,0,0);continue}const s=this.get(i),c=s.sky||lerpT(SKY,Math.max(0,i*L+2.5)),k=(this.skyMul??1)*this.skyDim(i);K.set(c[0]*k,c[1]*k,c[2]*k);if(s.mod==='B'||s.mod==='E')S.set(0,0,0);else S.copy(K).multiplyScalar(s.sun??6.5)}
-    const sl=this.slope??lerpT(SLOPE,Math.max(0,-pz))[0];g.u.uFig.value.set(...(this.fig||[1,0]));g.u.uSunD.value.set(-1,sl,-.30).normalize();
+    for(let i=cur-17;i<=cur+17;i++){const n=((i%LN)+LN)%LN,K=g.sky[n],S=g.sunC[n];if(i<this.capB||i>=this.capF){K.set(0,0,0);S.set(0,0,0);continue}const s=this.get(i),c=s.sky||lerpT(SKY,O(Math.max(0,i*L+2.5))),k=(this.skyMul??1)*this.skyDim(i);K.set(c[0]*k,c[1]*k,c[2]*k);if(s.mod==='B'||s.mod==='E'||s.mod==='K'||s.mod==='R'||s.mod==='N')S.set(0,0,0);else S.copy(K).multiplyScalar(s.sun??6.5)}
+    const sl=this.slope??lerpT(SLOPE,O(Math.max(0,-pz)))[0];{const u=g.u,b=this.bend,r=this.room;u.uBk.value=b?b.k:-1;u.uLeg.value=this.leg||0;r?u.uRm.value.set(r.k,r.k+1):u.uRm.value.set(1e6,-1);if(b){const zk=-b.k*L,e=(b.k+1)*L,F=u.uBT.value.set(0,0,-1,2.5-e,0,1,0,0,1,0,0,zk-2.5,0,0,0,1);u.uBI.value.copy(F).invert();if(this.leg){F.copy(u.uBI.value);u.uBI.value.copy(F).invert()}}}g.u.uFig.value.set(...(this.fig||[1,0]));g.u.uSunD.value.set(-1,sl,-.30).normalize();
     const oc=g.oc;oc[0].set(g.cam.position.x,pz,1.70,.20);[this.entity,...this.men.slice(0,3)].forEach((o,i)=>o.g.visible?oc[i+1].set(o.x,o.z,i?1.74:2.18,i?.21:.36):oc[i+1].set(0,0,0,0));
     // 灯のグロー(縮んだ空間に合わせる)
-    const gl=g.p.gl.value,gc=g.p.gc.value,q=this._q||(this._q=new T.Vector3());for(let n=0;n<12;n++){const i=cur-6+n+(this.fwd?3:-3)*1,v=g.lamps[((i%LN)+LN)%LN];this.warp(0,2.46,-i*L-2.5,q);gl[n].set(q.x,q.y,q.z,v.x+v.y>0?1:0);gc[n].copy(v)}
+    const gl=g.p.gl.value,gc=g.p.gc.value,q=this._q||(this._q=new T.Vector3());for(let n=0;n<12;n++){const i=cur-6+n+(this.fwd?3:-3)*1,v=g.lamps[((i%LN)+LN)%LN];if(this.bend&&(i>this.bend.k)!==!!this.leg)q.set(0,2.46,-i*L-2.5).applyMatrix4(g.u.uBT.value);else this.warp(this.inRoom&&this.room&&(i===this.room.k||i===this.room.k+1)?-3.5:0,2.46,-i*L-2.5,q);gl[n].set(q.x,q.y,q.z,v.x+v.y>0?1:0);gc[n].copy(v)}
     if(this.dirty||cur!==this.cur){this.cur=cur;this.dirty=false;this.rebuild(cur)}
     const near=(o)=>o.visible!==false;
     for(const d of this.doors)if(d.o.visible){const s=this.get(d.i);d.cur+=(s.door.a-d.cur)*(1-Math.exp(-dt*(s.door.sp||3)));const lft=s.mod==='B',q=lft?-1:1,ry=(lft?1:-1)*Math.PI/2,sl=Math.min(1,Math.max(0,d.cur))*.84;d.lf.position.set(q*1.352,.012,(lft?-1.59:-2.51)-sl);d.fx.position.set(q*1.392,.012,lft?-2.49:-3.41);d.lf.rotation.y=d.fx.rotation.y=ry;this.put({g:d.o,mats:[d.m,d.n1.material,d.n2.material],x:0,z:-d.i*L});if(d.o.position.z!==-d.i*L){/* 縮んだ空間では扉も薄くなる */d.o.scale.z=Math.max(.12,this.W.x)}else d.o.scale.z=1}
@@ -97,7 +114,7 @@ export class World{
   }
   rebuild(cur){const g=this.g,n={};for(const m in g.mods)n[m]=0;let di=0;
     for(const d of this.doors)d.o.visible=false;
-    for(let i=Math.max(cur-16,this.capB);i<Math.min(cur+17,this.capF);i++){const s=this.get(i),nx=this.get(i+1),a=g.mods[s.mod].geometry.attributes,k=n[s.mod]++;a.iS.array[k]=i;a.iA.array.set([s.pat,s.decay,0,s.seed],k*4);a.iB.array.set([s.line,s.lineE??nx.line,s.fig||0,0],k*4);
+    for(let i=Math.max(cur-16,this.capB);i<Math.min(cur+17,this.capF);i++){const s=this.get(i),nx=this.get(i+1);if(!g.mods[s.mod])continue;const a=g.mods[s.mod].geometry.attributes,k=n[s.mod]++;a.iS.array[k]=i;a.iA.array.set([s.pat,s.decay,0,s.seed],k*4);a.iB.array.set([s.line,s.lineE??nx.line,s.fig||0,0],k*4);
       if(this.isDoor(s)&&di<this.doors.length){const d=this.doors[di++];d.o.visible=true;if(d.i!==i||d.mod!==s.mod){d.i=i;d.mod=s.mod;d.cur=s.door.a}const w=s.door.win;d.m.uniforms.uEmi.value.set(w,w*.86,w*.55);const L=s.mod==='B',N=((s.door.num%100)+100)%100;[[d.n1,N/10|0,-1],[d.n2,N%10,1]].forEach(([m,v,o])=>{m.position.set(L?-1.286:1.286,1.625,(L?-1.43:-3.57)+(L?-1:1)*o*.034);m.rotation.y=L?Math.PI/2:-Math.PI/2;const u=.25+(v%5)*.0996,y=.75+(v/5|0)*.125;m.material.uniforms.uUV.value.set(u,y+.125,.0996,-.125)})}}
     for(const m in g.mods){const G=g.mods[m].geometry;G.instanceCount=n[m];g.mods[m].visible=n[m]>0;for(const k of ['iS','iA','iB'])G.attributes[k].needsUpdate=true}}
   walkMan(M,v,dt){M.ph+=v*dt*4.1;const w=clamp(v/.9),p=M.ph;M.lg.forEach(([a,b],k)=>{const s=Math.sin(p+k*Math.PI),c=Math.cos(p+k*Math.PI);a.rotation.x=s*.46*w;b.rotation.x=-Math.max(0,c*.75+.12)*w});M.top.position.y=Math.abs(Math.cos(p))*.022*w;M.top.rotation.z=Math.sin(p)*.018*w;M.top.rotation.y=Math.sin(p)*.05*w}

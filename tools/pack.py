@@ -16,7 +16,7 @@ def mesh(n,v,nr,idx,uv=None,lm=None,mat=None,c=None):
     if c is not None: e['c']=put(np.round(np.clip(c,0,1)*255).astype('u1').tobytes())
     man['mesh'][n]=e
 def img(n,im,fmt='JPEG',**k): b=io.BytesIO(); im.save(b,fmt,**k); man['img'][n]=put(b.getvalue())+['image/'+fmt.lower()]
-MODS=['A','A2','B','C','D','E','H']; man['mods']=MODS
+MODS=['A','A2','B','C','D','E','H','K','R']; man['mods']=MODS
 lms=[np.load(f'{W}/bake2/lm_{m}.npy') for m in MODS]; LS=float(max(np.percentile(l[0],99.7) for l in lms)); man['lmScale']=LS; WS=float(max(np.percentile(l[4],99.8) for l in lms)); man['wScale']=WS
 for m,l in zip(MODS,lms):
     g=np.load(f'{W}/bake2/geo_{m}.npz'); mesh('mod_'+m,g['v'],g['n'],g['idx'].reshape(-1),g['uv'],g['lm'],g['mat'])

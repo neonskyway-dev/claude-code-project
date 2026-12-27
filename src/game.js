@@ -1,5 +1,5 @@
 // 進行の中枢。LookTracker(振り返り検知)と、振り返りに応答する世界の演出。
-import {T} from './gfx.js';import {L,rng} from './world.js';import {$,S,save,endLine,guide} from './ui.js';
+import {T} from './gfx.js';import {L,N,O,rng} from './world.js';import {$,S,save,endLine,guide} from './ui.js';
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),R=Math.random,DEG=Math.PI/180;
 const wrap=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI};
 
@@ -18,12 +18,12 @@ export class LookTracker{
     }else{this.backT+=dt;this.maxAng=Math.max(this.maxAng,a);if(a<50){this.state='front';this.staged=false;this.log.push({t:this.backT,snap:this.snap,ang:this.maxAng});ev.push('front')}}
     return ev}
 }
-const GATE1=19,GATE2=40,Dn=[0,4,18,33,49,67,86,103,120,140,1e9];     // 各「音」が解禁される距離(m)
+const GATE1=21,GATE2=47,Dn=[0,4,18,33,59,77,96,113,152,165,1e9];     // 各「音」が解禁される距離(m)
 export class Game{
-  constructor(g,w,au){Object.assign(this,{g,w,au,keys:{},joy:[0,0],state:'boot',paused:false,look_:new LookTracker(),timers:[],tweens:[],dark:1,dieB:1e9,onUI:{}});this.p={x:0,z:-2,vx:0,vz:0,yaw:0,pitch:0,h:1.62,bob:0,ph:0,dist:0};this.sm={yaw:0,pitch:0};w.mul=(i,s)=>this.lampMul(i,s);w.skyDim=i=>{const d=-(i*L+2.5)-this.p.z,k=this.dark<.05?(this.finale||this.scareLit?0:.10):.25+.75*Math.min(1,this.dark);return (d>this.dieB||d<-this.dieF?.05:1)*k*(this.over!=null&&i>this.overB&&i<=this.overI?.5+.5*this.over:1)}}
+  constructor(g,w,au){this.N=N;Object.assign(this,{g,w,au,keys:{},joy:[0,0],state:'boot',paused:false,look_:new LookTracker(),timers:[],tweens:[],dark:1,dieB:1e9,onUI:{}});this.p={x:0,z:-2,vx:0,vz:0,yaw:0,pitch:0,h:1.62,bob:0,ph:0,dist:0};this.sm={yaw:0,pitch:0};w.mul=(i,s)=>this.lampMul(i,s);w.skyDim=i=>{const d=-(i*L+2.5)-this.p.z,k=this.dark<.05?(this.finale||this.scareLit?0:.10):.25+.75*Math.min(1,this.dark);return (d>this.dieB||d<-this.dieF?.05:1)*k*(this.over!=null&&i>this.overB&&i<=this.overI?.5+.5*this.over:1)}}
   look(dx,dy){if(this.lookLock)return;this.lookAcc=(this.lookAcc||0)+Math.abs(dx);this.p.yaw+=dx;this.p.pitch=clamp(this.p.pitch+dy,-1.25,1.25)}
   // Space: 前を向いていれば振り返り、そうでなければ前へ向き直る。途中のマウス操作とは足し合わさる
-  turnAround(){if(this.lookLock||this.paused||this.spin||(this.state!=='play'&&this.state!=='finale'))return;const a=wrap(this.p.yaw),back=Math.abs(a)<Math.PI/2;
+  turnAround(){if(this.lookLock||this.paused||this.spin||(this.state!=='play'&&this.state!=='finale'))return;const a=wrap(this.p.yaw-(this.path||0)),back=Math.abs(a)<Math.PI/2;
     this.spin={t:0,d:back?.95:.75,yaw:back?(a>0?Math.PI-a:-Math.PI-a):-a,pitch:-this.p.pitch,k:0};this.lookAcc=9}
   spinStep(dt){const s=this.spin;if(!s)return;if(this.lookLock){this.spin=null;return}s.t+=dt;const k=ease(clamp(s.t/s.d));this.p.yaw+=s.yaw*(k-s.k);this.p.pitch+=s.pitch*(k-s.k);s.k=k;if(k>=1)this.spin=null}
   // いま振り返ると始まる拍。行き止まりの拍(6・10)は壁の側が受け持つ
@@ -43,12 +43,40 @@ export class Game{
     // 教室の中に、背を向けて立つ人。真横に来ると戸が閉まる
     if(this.roomM){const r=this.roomM,m=w.men[1],z=-r.i*L-2.5;if(!m.g.visible||w.get(r.i).mod!=='B'){m.g.visible=false;this.roomM=null}else if(p.z<z+.75&&!r.t){r.t=.001;w.set(r.i,{door:{a:0,sp:15}});au.play('slam',{pos:[-1.3,1.1,z],g:1.35,delay:.09});this.shake=.4}else if(r.t){r.t+=dt;if(r.t>.6){m.g.visible=false;this.roomM=null}}}
     // 壁際に並ぶだるま。そばを通ると一つずつこちらを向き、あとは目で追う
-    if(this.daru)for(const e of w.exts)if(e.g.visible){const gap=p.z-e.z;if(!e.on&&gap<4.8){e.on=.001;au.play('bone'+(R()*5|0),{pos:[e.x,.25,e.z],g:.9,rate:1.1+R()*.3})}if(e.on){e.on+=dt;const to=Math.atan2(p.x-e.x,p.z-e.z);e.ry+=wrap(to-e.ry)*(1-Math.exp(-dt*17))}}}
+    if(this.daru)for(const e of w.exts)if(e.g.visible){const gap=p.z-e.z;if(!e.on&&(this.daru==='room'?p.x<-1.4&&gap<-.55:gap<4.8)){e.on=.001;au.play('bone'+(R()*5|0),{pos:[e.x,.25,e.z],g:.9,rate:1.1+R()*.3})}if(e.on){e.on+=dt;const to=Math.atan2(p.x-e.x,p.z-e.z);e.ry+=wrap(to-e.ry)*(1-Math.exp(-dt*17))}}}
+  /* ---- 曲がり角と教室 ---- */
+  zone(){const w=this.w,i=this.slot(),d=this.dist;if(w.zoneShape(i)&&(!w.room||i!==w.room.k||d>i*L+.9))return w.room&&i>=w.room.k&&i<=w.room.k+1?'room':'bend';return w.bend&&w.leg===1&&d<(w.bend.k+1)*L+3?'bend':null}
+  // 道筋の少し先を向く角度。直線では0
+  pathYaw(){const z=this.w.zoneShape(this.slot());if(!z)return 0;const P=z.path,x=this.p.x,y=this.p.z+z.k*L;let best=1e9,bi=0,bt=0;
+    for(let i=0;i<P.length-1;i++){const [ax,ay]=P[i],dx=P[i+1][0]-ax,dy=P[i+1][1]-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)),e=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(e<best-1e-6){best=e;bi=i;bt=t}}
+    let left=.85,i=bi,t=bt,q=null;while(i<P.length-1){const [ax,ay]=P[i],dx=P[i+1][0]-ax,dy=P[i+1][1]-ay,l=Math.hypot(dx,dy),r=l*(1-t);if(left<=r){const k=t+left/l;q=[ax+dx*k,ay+dy*k];break}left-=r;i++;t=0}
+    return q?Math.atan2(-(q[0]-x),-(q[1]-y)):0}
+  // 歩ける矩形の集まりへ押し戻す(壁に沿って滑る)
+  confine(z){const p=this.p,y=p.z+z.k*L;let b=1e9,X=p.x,Y=y;for(const [x0,x1,z1,z0] of z.rects){const cx=clamp(p.x,x0,x1),cy=clamp(y,z0,z1),e=Math.hypot(cx-p.x,cy-y);if(e<b){b=e;X=cx;Y=cy}}p.x=X;p.z=Y-z.k*L}
+  // 角を抜けたら座標を「まっすぐな廊下」へ移す。見た目は変わらない
+  crossLeg(){const {p,w}=this,b=w.bend;if(!b)return;const zk=-b.k*L,e=(b.k+1)*L;
+    if(w.leg===0&&this.slot()===b.k&&p.x>2.5){const x=p.x;p.x=p.z-(zk-2.5);p.z=-e-(x-2.5);[p.vx,p.vz]=[p.vz,-p.vx];p.yaw+=Math.PI/2;this.sm.yaw+=Math.PI/2;w.leg=1;w.dirty=true;this.path=0;
+      if(!b.done){b.done=1;if(b.k<20)for(let i=0;i<7;i++)this.au.play('step'+(i%8),{pos:[0,.1,p.z-6-i*1.5],g:.9,delay:.15+i*.21,rate:1.15,wet:1})}}
+    else if(w.leg===1&&p.z>-e){const z=p.z;p.z=zk-2.5+p.x;p.x=2.5-(z+e);[p.vx,p.vz]=[-p.vz,p.vx];p.yaw-=Math.PI/2;this.sm.yaw-=Math.PI/2;w.leg=0;w.dirty=true}}
+  inDesk(){if(this.deskD===1){this.deskD=2;this.daru=null;this.w.exts.forEach(e=>{e.y=0;e.g.visible=false});if(this.w.sign.userData.desk){this.w.sign.userData.desk=0;this.w.sign.visible=false;this.w.sign.scale.setScalar(1)}}}
+  zoneStep(dt){const {p,w,au}=this,lk=this.look_,zn=this.zone(),was=this.inZone;this.path=zn?this.pathYaw():0;w.inRoom=zn==='room'&&p.x<-1.3;
+    if(zn&&!was){if(lk.state==='back')this.returnFront();lk.state='front';lk.staged=false;lk.sideT=0;this.scene=null;w.shadow.visible=false;if(zn==='bend'&&w.leg===0&&w.bend.k<20)au.play('chantfar',{pos:[5,1.2,p.z-5],g:.5,wet:1.3})}
+    if(!zn&&was){const a=Math.abs(wrap(p.yaw))/DEG;lk.ang=a;lk.peak=0;if(a>50){lk.state='back';lk.staged=true;lk.backT=0;this.scene={}}if(was==='room')for(let k=0;k<2;k++)au.play('drag',{pos:[-3,.3,p.z+5],g:.9,delay:.6+k*1.1,rate:.9})}
+    this.inZone=zn;
+    // 教室: 机の上のだるまは黒板を向いている。通り過ぎると、背中へ振り向く
+    const r=w.room;if(r&&!this.deskD&&this.dist>r.k*L-4&&lk.state==='front'){this.deskD=1;this.daru='room';const X=[-1.95,-2.62,-4.40,-5.07,-5.74],Z=[-3.55,-4.65,-5.75,-6.85];w.exts.forEach((e,n)=>{const q=n*5%3===0?n%5:(n*3+1)%5,row=n>>2,cx=[[1,2,0,4],[2,1,3,0],[1,2,4,0]][row][n%4];Object.assign(e,{x:X[cx]+(n%3-1)*.05,y:.645,z:-r.k*L+Z[row+(n%4===3?1:0)]+.02,ry:Math.PI+(n%5-2)*.05,on:0});e.g.visible=true});
+      const m=w.sign;m.userData.b=null;m.userData.desk=1;m.rotation.set(0,0,0);m.scale.setScalar(1.35);m.position.set(-3.9,1.53,-r.k*L-9.655);m.visible=true}
+    if(this.deskD===1&&r&&this.dist>r.k*L+12.5)this.inDesk();
+    // 二つ目の角: 赤い衣が、曲がっていくところだけ見える
+    const b=w.bend;if(b&&b.k>20&&w.leg===0&&!this.slip&&this.dist>b.k*L-6.5&&lk.state==='front'&&!w.entity.g.visible){this.slip={t:0};w.fingers(9);w.turn(0);Object.assign(w.entity,{x:.35,z:-b.k*L-2.55,ry:-Math.PI/2,y:0});w.entity.g.visible=true;au.play('sheet',{pos:[1,1,w.entity.z],g:.5,lp:1500});au.play('bone2',{pos:[1,1,w.entity.z],g:.8,delay:.5,rate:.8})}
+    if(this.slip&&this.slip.t<9){const s=this.slip;s.t+=dt;const e=w.entity;if(e.g.visible&&s.t>.35)e.x+=dt*1.75;if(e.x>5||s.t>4){s.t=9;this.hideE()}}
+    return zn}
   /* いま出すべき案内を1つだけ選ぶ */
   guideId(dt){const p=this.p,lk=this.look_,F=this.finale,d=this.dist;if(this.needClick)return 'click';
-    this.idleT=Math.hypot(p.vx,p.vz)>.3?0:(this.idleT||0)+dt;this.awayT=Math.abs(wrap(p.yaw))>1?(this.awayT||0)+dt:0;
+    this.idleT=Math.hypot(p.vx,p.vz)>.3?0:(this.idleT||0)+dt;this.awayT=Math.abs(wrap(p.yaw-(this.path||0)))>(this.inZone?1.75:1)?(this.awayT||0)+dt:0;
     if(this.state==='finale'){if(!F||F.ph==='dark'||F.ph==='reach')return '';if(F.ph!=='walk')return F.k===0&&F.ph!=='ret'?'freeze':'';return this.awayT>2?'front':this.idleT>2?'walk':''}
     if(this.state!=='play'||this.lookLock||this.moveLock||this.handsOn||this.dark<.5||this.black_<.9)return '';
+    if(this.inZone){if(this.inZone==='room'&&p.x>-1&&d>28*L+2.6&&d<28*L+5&&this.idleT>.8)return 'room';return this.awayT>3?'front':this.idleT>4?'walk':''}
     const sealed=this.scene&&(this.scene.beat===6||this.scene.beat===10);
     if(this.awayT>(lk.count<2?2.4:sealed?3.4:4.5))return 'front';if(this.awayT>1)return '';
     if(d<3.2)return 'walk';if(this.gateFront&&this.gateT>1)return 'gate';if((this.lookAcc||0)<.4)return 'look';
@@ -62,13 +90,13 @@ export class Game{
   black(t,f,g){this.dark=0;this.au.play('lampoff',{g:.5,lp:3000});this.after(t,()=>{this.dark=1;f&&f();if(g!==0)this.au.play('click',{g:.35,pos:[0,2.5,this.p.z-3]})})}
   /* ================= タイトル ================= */
   toTitle(){this.clear();this.state='title';this.w.reset(77+S.runs);this.w.capB=-12;this.seen=S.runs>0;const e=this.w.entity;for(let i=0;i<16;i++)this.w.set(i,{mod:['A','B','A2','C','A','D'][i%6],decay:.35+i*.03,lamp:{on:[.0,.0,.9,0,.8,0,.7,0,.5][i]??.4,fl:i===4}});
-    {const x=this.w.exts[0];Object.assign(x,{x:.62,z:-11.6,ry:-.55});x.g.visible=true}
+    {const x=this.w.exts[0];Object.assign(x,{x:.62,y:0,z:-11.6,ry:-.55});x.g.visible=true}
     if(this.seen){this.w.fingers(clamp(S.last??0,0,10));this.w.turn(0);Object.assign(e,{x:.15,z:-23.2,ry:0,y:0});e.g.visible=true;this.w.set(3,{lamp:{on:.9}})}
     Object.assign(this.p,{x:.15,z:-6.2,yaw:.2,pitch:.02,h:1.5});this.onUI.end?.(false);this.onUI.title?.(true);$('end').querySelectorAll('.on').forEach(e=>e.classList.remove('on'));Object.assign(this.au.t,{cic:.9,bed0:.8,bed1:0,bed2:0,hum:.3,sil:0,cover:0,rate:1,room:0});this.au.uncut();document.body.style.cursor=''}
   clear(){this.timers=[];this.tweens=[];Object.assign(this,{dark:1,dieB:1e9,dieF:1e9,dim:null,burst:null,over:null,lookLock:false,moveLock:false,finale:null,scene:null,canLeave:false,roll:null,winF:null,roomM:null,daru:null,spin:null,idleT:0,awayT:0,torchOn:1,torchF:1,shake:0,black_:1,extraPitch:0,silence:0,handsOn:false,scareLit:0});const p=this.g.p;p.smear.value=0;p.red.value=0;p.glare.value.z=0;p.vig.value=.50;p.desat.value=.10;p.ca.value=.012;this.w.hands.visible=false;this.g.u.uTC.value.set(0,0,0)}
   /* ================= 開始 ================= */
   start(){
-    this.onUI.title(false);document.body.style.cursor='none';S.runs++;save();this.clear();this.au.uncut();this.state='play';this.w.reset(S.runs*31+(R()*1e4|0));this.w.capB=-14;this.w.capF=GATE1;
+    this.onUI.title(false);document.body.style.cursor='none';S.runs++;save();this.clear();this.au.uncut();this.state='play';this.w.reset(S.runs*31+(R()*1e4|0));this.w.capB=-14;this.w.capF=GATE1;this.w.placeBend(10);this.path=0;this.inZone=null;this.slip=null;this.inDesk();this.deskD=0;
     Object.assign(this.p,{x:0,z:-1.2,vx:0,vz:0,yaw:0,pitch:0,h:1.62,ph:0});this.sm.yaw=this.sm.pitch=0;this.maxD=1.2;this.look_.reset();this.beat=0;this.gate=1;this.gateT=0;this.hold=0;this.sinceLook=9;this.lastLookD=-9;this.cues=this.makeCues();this.chairSeen=false;this.mimic=[];this.still=9;this.longDone=0;this.silence=0;
     const r=rng(S.runs*17+3);this.fill=['clean','dado','prints','exts','dead','stripe','tiny','chairs'].sort(()=>r()-.5);this.black_=0;this.dark=0;this.after(.7,()=>{this.dark=1;this.au.play('click',{g:.8});this.tween(1.2,t=>this.black_=t)});this.lookAcc=0;this.ran=false;this.ign=0;this.invited=0;this.invD=-1;
   }
@@ -82,7 +110,8 @@ export class Game{
   chair(k,x,z,ry){const c=this.w.chairs[k];Object.assign(c,{x,z,ry});c.g.visible=true;return c}
   hideE(){this.w.entity.g.visible=false;this.w.turn(0)}
   being(d,o={}){const e=this.w.entity;this.w.fingers(o.f??this.beat);this.w.turn(0);Object.assign(e,{x:o.x??0,z:this.p.z+d,ry:o.front?0:Math.PI,y:0});e.g.visible=true;return e}
-  leave(){if(this.handsOn){this.scene={};return} // 視線が前方を離れた瞬間。背後はまだ見えていない
+  placeAct2(){this.w.placeRoom(28);this.w.placeBend(41)}
+  leave(){if(this.handsOn){this.scene={};return}this.w.clearZones(this.slot());if(!this.w.room)this.inDesk() // 視線が前方を離れた瞬間。背後はまだ見えていない
     const d=this.dist,fresh=this.sinceLook>1.6&&Math.abs(d-this.lastLookD)>1.5;let sc=null;this.w.prints.forEach(m=>m.visible=false);
     const hideProps=()=>{this.roomM=null;this.w.chairs.forEach(c=>{if(c.z>this.p.z)c.g.visible=false});this.w.exts.forEach(c=>{if(c.z>this.p.z)c.g.visible=false});this.w.men.forEach(m=>m.g.visible=false);this.hideE();this.w.voidB=false};
     if(!fresh&&this.scene?.again){sc=this.scene.again();}
@@ -92,7 +121,7 @@ export class Game{
     if(this.beat)this.mora(this.beat);this.scene=sc||{};if(this.beat>0){this.overI=this.slot();this.overB=this.b0();const v=this.scene.over??.22;this.over=1;this.tween(.28,t=>{if(this.over!=null)this.over=mix(1,v,t)*(R()<.25?.6:1)})}this.w.dirty=true}
   seeBack(){this.ign=0;this.invD=-1;const s=this.scene||{},lk=this.look_;this.lastLookD=this.dist;const au=this.au;
     au.t.cic=0;if(this.beat>0||this.dist>4){au.t.rate=.93-.012*this.beat;au.t.room=2;au.t.bed1=.5+.05*this.beat}
-    if(this.gate<3){const c=this.slot();for(let i=c+2;i<c+20;i++)this.w.slots.delete(i);this.w.seed+=1;this.w.dirty=true}   // 前方も、見ていない間に別の廊下になる
+    if(this.gate<3){const c=this.slot();for(let i=c+2;i<c+20;i++)this.w.drop(i);this.w.seed+=1;this.w.dirty=true}   // 前方も、見ていない間に別の廊下になる
     if(lk.snap&&this.beat>1){this.shake=.35;this.torchF=.15;au.play('sheet',{g:.12,lp:900});if(s.snap)s.snap()}               // 急に振り返ると、整う前の世界を見てしまう
     s.see&&s.see()}
   returnFront(){const s=this.scene||{},au=this.au,lk=this.look_;this.sinceLook=0;this.dieB=1e9;this.over=null;this.dieArm=false;au.t.rate=1;au.t.bed1=this.beat>4?.22:0;au.t.room=0;this.w.W.set(1,0,0,0);this.burst=null;
@@ -131,7 +160,7 @@ export class Game{
     if(f==='dado'){this.behind((i,k)=>w.set(i,{mod:'E',pat:2,lamp:{on:k%2?.7:.3}}));return{see:()=>this.au.play('creak2',{pos:[-1.6,1,this.p.z+9],g:.6})}}
     if(f==='stripe'){this.behind((i,k)=>w.set(i,{mod:k%2?'A':'H',pat:3,lamp:{on:k%3===2?0:.8}}));return{}}
     if(f==='prints'){this.behind((i,k)=>w.set(i,{mod:'A',lamp:{on:k<3?.75:.3}}));for(let n=0;n<44;n++){const u=n/44,dd=1.6+Math.pow(u,1.8)*22;this.print(n,n%2?1:-1,1.05+R()*.8,this.p.z+dd,(n%2?1:-1)*1.45+(R()-.5)*.6)}return{}}
-    if(f==='exts'){this.daru=null;this.roll=null;w.exts[0].g.children[0].rotation.set(0,0,0);this.behind((i,k)=>w.set(i,{mod:'A',lamp:{on:.62}}));w.exts.forEach((e,n)=>{Object.assign(e,{x:0,z:this.p.z+3.4+n*1.7,ry:Math.PI});e.g.visible=true});return{back:()=>w.exts.forEach(e=>e.g.visible=false)}}
+    if(f==='exts'){if(this.deskD===1)this.deskD=0;this.daru=null;this.roll=null;w.exts[0].g.children[0].rotation.set(0,0,0);this.behind((i,k)=>w.set(i,{mod:'A',lamp:{on:.62}}));w.exts.forEach((e,n)=>{Object.assign(e,{x:0,y:0,z:this.p.z+3.4+n*1.7,ry:Math.PI});e.g.visible=true});return{back:()=>w.exts.forEach(e=>e.g.visible=false)}}
     if(f==='dead'){w.capB=b-2;this.behind((i,k)=>w.set(i,{mod:'A',lamp:{on:k===2?.95:.2,fl:k===2}}),3);this.chair(1,0,-(b-2)*L-1.1,0);return{back:()=>{w.capB=-14;w.chairs[1].g.visible=false}}}
     if(f==='tiny'){this.behind((i,k)=>w.set(i,{mod:'A',lamp:{on:k===10?1.3:k<2?.35:0,fl:false}}));const e=this.being(9);e.z=-(b-10)*L-2.3;return{gaze:t=>{if(t>3)this.dieArm=true}}}
     if(f==='chairs'){this.behind((i,k)=>w.set(i,{mod:'A',lamp:{on:k===1||k===3?.95:.15}}));for(let n=0;n<8;n++)this.chair(1+n,(n%2?-.42:.42),this.p.z+4.2+n*1.5,Math.PI+(n===3?Math.PI:0)+(R()-.5)*.15);return{back:()=>w.chairs.forEach((c,i)=>{if(i)c.g.visible=false})}}
@@ -141,7 +170,7 @@ export class Game{
   scareHands(){if(this.handsOn)return;this.handsOn=true;const w=this.w,h=w.hands,au=this.au;this.after(.42,()=>{h.visible=true;w.hl.rotation.set(0,0,0);au.play('cover',{head:true,g:1.15});au.sub(74,31,.9,.75);au.t.cover=1;au.t.bed0=0;au.t.sil=.6;this.shake=.8;this.coverPose=0;this.w.hm.uniforms.uTint.value.set(1,1,1);
       this.tween(.13,t=>this.coverPose=ease(t),()=>{this.after(.45,()=>this.tween(.8,t=>this.black_=1-t*.82))});
       this.after(1.15,()=>au.play('dareda',{head:true,g:.75}));
-      this.after(1.6,()=>{this.w.capF=GATE2;this.gate=2;this.w.capB=-14;this.w.seed+=9;const c=this.slot();for(let i=c-14;i<c+24;i++)if(i!==c)this.w.slots.delete(i);this.w.prints.forEach(m=>m.visible=false);this.w.sign.visible=false;for(let i=c+1;i<c+4;i++)this.w.set(i,{mod:'A',lamp:{on:.7,fl:false}});this.w.dirty=true});
+      this.after(1.6,()=>{this.w.capF=GATE2;this.gate=2;this.w.capB=-14;this.w.seed+=9;const c=this.slot();for(let i=c-14;i<c+24;i++)if(i!==c)this.w.drop(i);this.w.prints.forEach(m=>m.visible=false);this.w.sign.visible=false;for(let i=c+1;i<c+4;i++)this.w.set(i,{mod:'A',lamp:{on:.7,fl:false}});this.placeAct2();this.w.dirty=true});
       this.after(3.1,()=>{au.t.cover=0;au.t.sil=0;au.t.bed0=.5;au.t.room=0;this.tween(.35,t=>this.black_=.18+t*.82);this.tween(1.5,t=>this.coverPose=1-ease(t),()=>{h.visible=false;this.handsOn=false})})})}
   // 二: 背を向けたままの頭だけが、こちらへ回る。dir=1 背後 / -1 前
   scareTurn(dir){const w=this.w,au=this.au,e=w.entity;this.moveLock=true;w.fingers(9);w.turn(0);
@@ -150,13 +179,13 @@ export class Game{
       const jerk=(t,a,b)=>this.after(t,()=>{au.play('bone'+(1+(R()*4|0)),{head:true,g:.95,rate:.8});this.tween(.09,q=>w.turn(mix(a,b,q)))});jerk(.18,0,.22);jerk(.50,.22,.45);jerk(.74,.45,1);this.scareLit=1;
       this.after(1.06,()=>{w.turn(1,true);au.play('inhale',{head:true,g:.95,dur:.92,rate:1.05});au.sub(52,27,.9,.8);const z0=e.z,x0=e.x;this.shake=1.3;this.tween(.12,t=>{e.z=mix(z0,this.p.z+dir*.70,t);e.x=mix(x0,this.p.x,t);e.y=-.20*t});this.tween(.86,t=>{this.g.p.smear.value=.035*t;this.g.p.red.value=t*.5;this.g.p.ca.value=.012+t*.11;this.burst2=1;this.dim=R()<(S.soft?.05:.32)?.12:1.35;e.y=-.20-.09*t+(R()-.5)*.012})});
       this.after(1.96,()=>{this.dark=0;this.black_=0;this.torchF=0;au.cut();w.turn(0);this.hideE();this.g.p.smear.value=0;this.g.p.red.value=0;this.g.p.ca.value=.012;this.dim=.8;this.p.pitch=0;this.scareLit=0});
-      this.after(4.0,()=>{if(dir>0)this.p.yaw=ty-Math.PI;this.look_.state='front';this.look_.staged=false;if(dir>0)this.look_.log.push({t:this.look_.backT,snap:this.look_.snap,ang:180});this.behind((i)=>w.slots.delete(i));w.dirty=true;this.sinceLook=0;this.scene=null;au.t.room=0;au.t.rate=1;au.uncut(2.4);this.black_=1;this.dark=.0;this.lookLock=this.moveLock=false;this.after(.5,()=>{this.dark=1;au.play('click',{g:.6});this.whisper(9)})})})}
+      this.after(4.0,()=>{if(dir>0)this.p.yaw=ty-Math.PI;this.look_.state='front';this.look_.staged=false;if(dir>0)this.look_.log.push({t:this.look_.backT,snap:this.look_.snap,ang:180});this.behind((i)=>w.drop(i));w.dirty=true;this.sinceLook=0;this.scene=null;au.t.room=0;au.t.rate=1;au.uncut(2.4);this.black_=1;this.dark=.0;this.lookLock=this.moveLock=false;this.after(.5,()=>{this.dark=1;au.play('click',{g:.6});this.whisper(9)})})})}
   /* ================= 前へ歩いている間の出来事 ================= */
   makeCues(){const au=this.au,w=this.w,d9=()=>this.beat<9||this.sinceLook<1.5,P=(d)=>[(R()-.5),1.2,this.p.z+d];const c=[
     [11,()=>au.play('metalgroan',{pos:P(-34),g:3,rate:.6,wet:1.6})],
     [22,()=>{const i=this.slot()+2;w.set(i,{lamp:{on:.9,fl:true}});au.play('glassp',{pos:[0,2.5,-i*L-2.5],g:.18,rate:1.6})}],
     [29,()=>au.play('creak1',{pos:P(10),g:1.3})],
-    [36,()=>{const i=this.slot()+2;w.set(i,{mod:'B',door:{a:.9,win:0},lamp:{on:.95,fl:false}});const e=w.exts[0];Object.assign(e,{x:-1.75,z:-i*L-2.05,ry:5.2});e.g.visible=true;this.roll={t:-.05,n:0};au.play('creak2',{pos:[-1.4,1,e.z],g:.8})}],
+    [36,()=>{const i=this.slot()+2;w.set(i,{mod:'B',door:{a:.9,win:0},lamp:{on:.95,fl:false}});const e=w.exts[0];Object.assign(e,{x:-1.75,y:0,z:-i*L-2.05,ry:5.2});e.g.visible=true;this.roll={t:-.05,n:0};au.play('creak2',{pos:[-1.4,1,e.z],g:.8})}],
     [42,()=>{const i=this.slot()-1;w.set(i,{lamp:{on:0}});w.set(i+1,{lamp:{on:0}});au.play('lampoff',{pos:P(3),g:1.4})}],
     [56,()=>{if(!w.chairs[0].g.visible){const i=this.slot()+3;w.set(i,{mod:'A',lamp:{on:1,fl:false}});this.chair(0,-.62,-i*L-2.6,1.15)}}],       // 背後で見た椅子が、先に来ている
     [63,()=>{const i=this.slot()+2;w.set(i,{mod:'C',door:{a:0,win:.2}});for(let k=0;k<3;k++)au.play('thud',{pos:[1.4,1.2,-i*L-2.5],g:.9,rate:1.5,delay:.6+k*.42});this.knock=i}],
@@ -165,16 +194,16 @@ export class Game{
     [106,()=>{const i=this.slot()+3;w.set(i,{mod:'B',door:{a:.55,win:0},lamp:{on:.75,fl:false}});Object.assign(w.grip,{x:-1.268,z:-i*L-1.53,y:1.36,gone:0});w.grip.g.visible=true}],
     [116,()=>{this.silence=1;au.t.sil=1},()=>{}],[127,()=>{this.silence=0;au.t.sil=0;au.play('slam',{pos:P(16),g:1.2,wet:1.6})}],
     [133,()=>{if(this.look_.state!=='front')return 1;const i=this.slot()+4;for(let k=1;k<7;k++)w.set(this.slot()+k,{mod:'A',lamp:{on:k===4?1:.22,fl:false}});this.being(1,{front:true,f:this.beat});Object.assign(w.entity,{x:0,z:-i*L-2.3});this.frontE=i}],
-    [144,()=>{if(d9()&&this.dist<151)return 1;this.daru=1;w.exts.forEach((e,n)=>{Object.assign(e,{x:n%2?.84:-.84,z:this.p.z-6-n*1.25,ry:Math.PI,on:0});e.g.visible=true});const c=this.slot();for(let j=1;j<5;j++)w.set(c+j,{mod:'A',lamp:{on:j%2?.8:.45,fl:false}})}],
+    [144,()=>{if(d9()&&O(this.dist)<151)return 1;this.daru=1;w.exts.forEach((e,n)=>{Object.assign(e,{y:0,x:n%2?.84:-.84,z:this.p.z-6-n*1.25,ry:Math.PI,on:0});e.g.visible=true});const c=this.slot();for(let j=1;j<5;j++)w.set(c+j,{mod:'A',lamp:{on:j%2?.8:.45,fl:false}})}],
     [154,()=>{if(this.look_.state!=='front')return 1;au.cut();this.dark=0;this.after(.9,()=>au.uncut(.3));for(let k=0;k<15;k++)this.after(1.2+k*.135,()=>au.play('bare'+k%3,{pos:[(k%2-.5)*.4,.1,this.p.z+15-k*.93],g:1.5,wet:.9}));this.after(3.5,()=>{this.after(.6,()=>{au.play('breath',{pos:[.25,1.62,this.p.z+.45],g:1.1,wet:.1,ref:.6})});this.after(2.3,()=>{this.dark=1;au.play('click',{g:.8});if(this.daru)w.exts.forEach((e,n)=>{const s=n%2?1:-1,q=n>>1;Object.assign(e,{x:s*(.58+(q%2)*.40),z:this.p.z-3.6-q*.42,on:1});e.ry=Math.atan2(this.p.x-e.x,this.p.z-e.z)});for(let k=0;k<26;k++)this.print(k,k%2?1:-1,1+R()*.9,this.p.z-1.6-R()*9,(R()-.5)*1.4);const c=this.slot();for(let j=1;j<4;j++)w.set(c+j,{mod:'A',lamp:{on:.8,fl:false}})})})}],
-    [172,()=>{this.shT=0;w.shadow.visible=true}],
+    [166,()=>{this.shT=0;w.shadow.visible=true}],
     [178,()=>{for(let i=this.slot()+1;i<GATE2;i++)w.set(i,{decay:1,lamp:{c:[1,.42,.24],on:.62-.02*(i%3),fl:i%4===1}})}],
-    [179,()=>{this.black(.35,()=>{this.winF={from:this.slot(),to:37}},1)}]];
-    return c.map(([d,f])=>({d,f}))}
+    [179,()=>{this.black(.35,()=>{this.winF={from:this.slot(),to:44}},1)}]];
+    return c.map(([d,f])=>({d:N(d),f}))}
   /* ================= 終幕: 役割の反転 ================= */
   beginFinale(delay=0){if(this.finale)return;const w=this.w,au=this.au;this.after(delay,()=>{
       if(this.finale)return;const F=this.finale={ph:'dark',k:0,t:0};this.state='finale';au.t.cic=0;this.scene=null;this.dark=0;this.torchOn=0;au.cut();this.moveLock=true;this.g.u.uTC.value.set(0,0,0);
-      this.after(1.2,()=>{w.prints.forEach(m=>m.visible=false);w.mora.forEach(m=>m.visible=false);w.sign.visible=false;w.shadow.visible=false;w.entity.g.visible=false;w.grip.g.visible=false;w.chairs.forEach(c=>c.g.visible=false);w.exts.forEach(c=>c.g.visible=false);this.roll=this.winF=this.roomM=this.daru=w.fig=null;w.W.set(1,0,0,0);w.slots.clear();w.seed+=5;const c=this.slot();w.capF=1e9;w.capB=c;w.voidB=true;this.p.yaw=wrap(this.p.yaw)*.0;this.p.pitch=0;
+      this.after(1.2,()=>{w.prints.forEach(m=>m.visible=false);w.mora.forEach(m=>m.visible=false);w.sign.visible=false;w.shadow.visible=false;w.entity.g.visible=false;w.grip.g.visible=false;w.chairs.forEach(c=>c.g.visible=false);w.exts.forEach(c=>c.g.visible=false);this.roll=this.winF=this.roomM=this.daru=w.fig=null;w.W.set(1,0,0,0);w.clearZones();w.slots.clear();w.seed+=5;const c=this.slot();w.capF=1e9;w.capB=c;w.voidB=true;this.p.yaw=wrap(this.p.yaw)*.0;this.p.pitch=0;
         for(let i=c-1;i<c+90;i++){const r=rng(i+w.seed);w.set(i,{mod:['A','B','A','C','A2','A','D','E'][r()*8|0],decay:.55,pat:0,lamp:{c:[.95,.95,.72],on:r()<.22?.10:.42+.25*r(),fl:r()<.12}})}
         const logs=this.look_.log.slice(0,-1).filter(l=>l.t>.25),pick=[...logs].sort((a,b)=>b.t-a.t).slice(0,3);F.turns=logs.filter(l=>pick.includes(l)).map(l=>({hold:clamp(l.t,1.1,2.3),snap:l.snap}));F.n=this.look_.count;if(!F.turns.length&&F.n>0)F.turns=[{hold:1.3,snap:false}];F.thr=[9.5,6.2,3.6].slice(3-F.turns.length)});
       this.after(2.4,()=>{au.headOn();au.play('chant',{head:true,g:.62,rate:.80})});
@@ -223,32 +252,33 @@ export class Game{
     const k=this.coverPose||0;for(const [m,s] of [[hl,-1],[hr,1]]){m.scale.set(s<0?1:-1,1,1);const j=.003*Math.sin(this.time*9+s*2)*k;set(m,s,mix(.52,.300,k)+j,mix(-.10,-.075,k)+(s>0?-.016:.012),mix(.10,-.205,k),0,mix(-.9,-.12,k),mix(1.05,1.17,k))}}
   move(dt){const {p,keys:K,w,au}=this;let f=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-this.joy[1],s=(K.KeyD?1:0)-(K.KeyA?1:0)+this.joy[0];const tr=(K.ArrowLeft?1:0)-(K.ArrowRight?1:0);if(tr)this.look(tr*2.1*dt,0);this.spinStep(dt);const run=(K.ShiftLeft||K.ShiftRight)&&this.state==='play';if(run&&(f||s))this.ran=true;const n=Math.hypot(f,s);if(n>1){f/=n;s/=n}if(this.moveLock)f=s=0;
     const fin=this.state==='finale',sp=(fin?1.85:run?2.65:1.85)*(f<0?.62:1),cy=Math.cos(p.yaw),sy=Math.sin(p.yaw),tx=(-sy*f+cy*s*.8)*sp,tz=(-cy*f-sy*s*.8)*sp,k=1-Math.exp(-dt*(n>.05?6:9));p.vx+=(tx-p.vx)*k;p.vz+=(tz-p.vz)*k;
-    const z0=p.z,x0=p.x;p.x=clamp(p.x+p.vx*dt,-.88,.88);p.z+=p.vz*dt;
+    const z0=p.z,x0=p.x;const Z=this.state==='play'?w.zoneShape(this.slot()):null;p.x+=p.vx*dt;p.z+=p.vz*dt;if(Z)this.confine(Z);else p.x=clamp(p.x,-.88,.88);
     const lo=-w.capF*L+.55;if(w.capF<1e8&&p.z<lo)p.z=lo;const hi=(w.voidB||w.capB>this.slot()-3)?-w.capB*L-.55:1e9;if(p.z>hi)p.z=Math.max(z0<hi?z0:hi,hi);
     if(fin&&this.man&&this.finale.ph!=='dark'){p.z=Math.max(p.z,this.man.z+1.5);if(p.z>this.finZ){p.z=this.finZ}this.finZ=Math.min(this.finZ??1e9,p.z+1.5)}
-    for(const o of [...w.chairs,...(w.entity.g.visible?[w.entity]:[])])if(o.g.visible){const dx=p.x-o.x,dz=p.z-o.z,d=Math.hypot(dx,dz),r=o===w.entity?.55:.50;if(d<r&&d>1e-4){const room=o.x>0?-1:o.x<0?1:(dx<0?-1:1),fit=.88-Math.abs(o.x)>=r,sd=fit&&Math.abs(dx)>.05?Math.sign(dx):room;if(sd*p.vx<0){p.x=x0;p.vx=0}if(sd*dx<0||Math.abs(dx)<.05){p.x+=sd*dt*1.3;p.z=z0}else{p.x=clamp(o.x+dx/d*r+sd*dt*.35,-.88,.88);p.z=o.z+dz/d*r}}}
+    if(!Z)for(const o of [...w.chairs,...(w.entity.g.visible?[w.entity]:[])])if(o.g.visible){const dx=p.x-o.x,dz=p.z-o.z,d=Math.hypot(dx,dz),r=o===w.entity?.55:.50;if(d<r&&d>1e-4){const room=o.x>0?-1:o.x<0?1:(dx<0?-1:1),fit=.88-Math.abs(o.x)>=r,sd=fit&&Math.abs(dx)>.05?Math.sign(dx):room;if(sd*p.vx<0){p.x=x0;p.vx=0}if(sd*dx<0||Math.abs(dx)<.05){p.x+=sd*dt*1.3;p.z=z0}else{p.x=clamp(o.x+dx/d*r+sd*dt*.35,-.88,.88);p.z=o.z+dz/d*r}}}
     const v=Math.hypot(p.x-x0,p.z-z0)/dt;p.bob+=(clamp(v/1.5)-p.bob)*(1-Math.exp(-dt*7));p.ph+=v*dt/.78;const st=Math.floor(p.ph+.5);
     if(st!==this.lastSt&&v>.2){this.lastSt=st;this.footstep(fin)}
-    if(v<.15){this.still+=dt;if(this.still>.12&&this.walked>2.2){this.extraSteps();this.walked=0}}else{this.still=0;this.walked=(this.walked||0)+v*dt}}
+    if(v<.15){this.still+=dt;if(this.still>.12&&this.walked>2.2){this.extraSteps();this.walked=0}}else{this.still=0;this.walked=(this.walked||0)+v*dt}
+    if(this.state==='play')this.crossLeg()}
   footstep(fin){const p=this.p,au=this.au,r=R()*8|0;if(fin){au.play('bare'+(R()*3|0),{g:.16,wet:.3,lp:900});return}au.play('step'+r,{g:.42*(this.silence?.5:1),wet:this.silence?0:.75,rate:.96+R()*.08});
-    if((this.beat>=2||this.dist>52)&&this.look_.state==='front'&&!this.silence&&!this.gateFront){const D=[13,13,12,10,8.5,7,6,5,4,3,3][this.beat],lag=[.03,.05,.10,.15,.2,.24,.27,.3,.33,.36,.36][this.beat];au.play((this.beat>=7?'bare':'step')+(this.beat>=7?R()*3|0:(r+3)%8),{pos:[(st=>st?.2:-.2)(r&1),.1,p.z+D],g:this.beat>=7?1.1:.75,delay:lag+R()*.02,rate:.88})}}
-  extraSteps(){if((this.beat<2&&this.dist<52)||this.look_.state!=='front'||this.silence||this.state!=='play'||this.dark<.5)return;const n=this.beat<4?1:this.beat<7?2:3,D=[13,13,12,10,8.5,7,6,5,4,3,3][this.beat];for(let k=0;k<n;k++)this.au.play((this.beat>=7?'bare':'step')+(k%3),{pos:[k%2?.2:-.2,.1,this.p.z+D-k*.6],g:1.0,delay:.5+k*(.5+k*.12),rate:.86})}
+    if((this.beat>=2||O(this.dist)>52)&&this.look_.state==='front'&&!this.silence&&!this.gateFront){const D=[13,13,12,10,8.5,7,6,5,4,3,3][this.beat],lag=[.03,.05,.10,.15,.2,.24,.27,.3,.33,.36,.36][this.beat];au.play((this.beat>=7?'bare':'step')+(this.beat>=7?R()*3|0:(r+3)%8),{pos:[(st=>st?.2:-.2)(r&1),.1,p.z+D],g:this.beat>=7?1.1:.75,delay:lag+R()*.02,rate:.88})}}
+  extraSteps(){if((this.beat<2&&O(this.dist)<52)||this.look_.state!=='front'||this.silence||this.state!=='play'||this.dark<.5)return;const n=this.beat<4?1:this.beat<7?2:3,D=[13,13,12,10,8.5,7,6,5,4,3,3][this.beat];for(let k=0;k<n;k++)this.au.play((this.beat>=7?'bare':'step')+(k%3),{pos:[k%2?.2:-.2,.1,this.p.z+D-k*.6],g:1.0,delay:.5+k*(.5+k*.12),rate:.86})}
   /* 振り返りの検知結果と、距離による進行をつなぐ */
-  direct(dt){const {p,w,au}=this,lk=this.look_;for(const e of lk.update(p.yaw,dt)){if(e==='leave')this.leave();if(e==='back')this.seeBack();if(e==='front')this.returnFront();if(e==='cancel'&&this.scene){if(this.scene.beat&&this.scene.beat!==6&&this.scene.beat!==10){this.beat=this.scene.beat-1}if(this.scene.beat===6){w.capB=-14;w.prints.forEach(m=>m.visible=false);this.beat=5}if(this.scene.beat===10){this.beat=9;w.voidB=false;w.capB=-14}this.hideE();this.scene=null}}
+  direct(dt){const {p,w,au}=this,lk=this.look_,zn=this.zoneStep(dt);if(!zn)for(const e of lk.update(p.yaw,dt)){if(e==='leave')this.leave();if(e==='back')this.seeBack();if(e==='front')this.returnFront();if(e==='cancel'&&this.scene){if(this.scene.beat&&this.scene.beat!==6&&this.scene.beat!==10){this.beat=this.scene.beat-1}if(this.scene.beat===6){w.capB=-14;w.prints.forEach(m=>m.visible=false);this.beat=5}if(this.scene.beat===10){this.beat=9;w.voidB=false;w.capB=-14}this.hideE();this.scene=null}}
     if(lk.state==='back'){this.scene?.gaze?.(lk.backT,dt);
       // 見つめ続けると、灯が遠くから順に死んでいく
       if((lk.backT>5||this.dieArm)&&this.dark>.5&&!this.lookLock&&this.beat>0&&this.beat!==6&&this.beat!==10){if(this.dieB>1e8){this.dieB=46;this._ds=0}this.dieB-=dt*11.5;const q=Math.floor(this.dieB/5);if(q!==this._ds){this._ds=q;au.play('lampoff',{pos:[0,2.4,p.z+Math.max(2,this.dieB)],g:1.3})}if(this.dieB<-3){this.dieB=1e9;this.dieArm=false;lk.backT=-6;this.dark=0;this.torchF=0;au.cut();this.hideE();w.W.set(1,0,0,0);this.after(1.1,()=>{au.uncut(.2);au.play('breath',{pos:[p.x+.2,1.65,p.z-.5],g:1.0,wet:.1,ref:.6})});this.after(3.2,()=>{this.dark=1;this.behind((i,k)=>w.set(i,{mod:'A',lamp:{on:k<2?.5:0}}));for(let k=0;k<30;k++)this.print(k,k%2?1:-1,.8+R()*1.1,p.z+1.8+R()*8,(R()-.5)*2)})}}
     }else this.sinceLook+=dt;
     if(this.menSync)for(let k=0;k<3;k++){const m=w.men[k];const f=k===0?m.free||0:0;m.ry=p.yaw-f*Math.PI}
     // 前進の記録・引き返しへの応答
-    const d=this.dist;if(d>this.maxD)this.maxD=d;
-    if(this.maxD-d>7.5&&!this.flip&&!this.lookLock&&this.gate<3&&d>3){this.flip=true;this.dark=0;this.torchF=0;au.play('lampoff',{g:1});au.cut();this.after(.75,()=>{ // 戻ったはずの道が、進むべき道になっている
-        const c=this.slot(),o=-p.z-c*L;p.z=-(c*L+(L-o));p.yaw+=Math.PI;this.sm.yaw+=Math.PI;p.vx*=-1;p.vz*=-1;p.x*=-1;for(let i=c-14;i<c+20;i++)w.slots.delete(i);w.seed+=3;w.capB=-14;this.hideE();w.chairs.forEach(c=>c.g.visible=false);w.exts.forEach(c=>c.g.visible=false);w.men.forEach(m=>m.g.visible=false);this.menSync=false;this.roll=this.winF=this.roomM=this.daru=w.fig=null;w.mora.forEach(m=>m.visible=false);w.W.set(1,0,0,0);w.voidB=false;w.dirty=true;this.scene=null;const log=lk.log,n=lk.count;log.push({t:Math.max(1,lk.backT),snap:false,ang:180});lk.state='front';lk.staged=false;lk.ang=0;this.maxD=this.dist;this.sinceLook=0;this.dieB=1e9;au.t.room=0;au.t.rate=1;this.after(.25,()=>{this.dark=1;au.uncut(.8);au.play('click',{g:.8});this.flip=false;if(this.beat)this.whisper(this.beat)})})}
+    const d=this.dist,od=O(d);if(d>this.maxD)this.maxD=d;
+    if(this.maxD-d>7.5&&!zn&&!this.flip&&!this.lookLock&&this.gate<3&&d>3){this.flip=true;this.dark=0;this.torchF=0;au.play('lampoff',{g:1});au.cut();this.after(.75,()=>{ // 戻ったはずの道が、進むべき道になっている
+        const c=this.slot(),o=-p.z-c*L;p.z=-(c*L+(L-o));p.yaw+=Math.PI;this.sm.yaw+=Math.PI;p.vx*=-1;p.vz*=-1;p.x*=-1;this.inDesk();this.deskD=0;w.clearZones();for(let i=c-14;i<c+20;i++)w.slots.delete(i);w.seed+=3;if(this.gate<2&&c<9)w.placeBend(10);if(this.gate===2){if(c<27)w.placeRoom(28);if(c<40)w.placeBend(41)}w.capB=-14;this.hideE();w.chairs.forEach(c=>c.g.visible=false);w.exts.forEach(c=>c.g.visible=false);w.men.forEach(m=>m.g.visible=false);this.menSync=false;this.roll=this.winF=this.roomM=this.daru=w.fig=null;w.mora.forEach(m=>m.visible=false);w.W.set(1,0,0,0);w.voidB=false;w.dirty=true;this.scene=null;const log=lk.log,n=lk.count;log.push({t:Math.max(1,lk.backT),snap:false,ang:180});lk.state='front';lk.staged=false;lk.ang=0;this.maxD=this.dist;this.sinceLook=0;this.dieB=1e9;au.t.room=0;au.t.rate=1;this.after(.25,()=>{this.dark=1;au.uncut(.8);au.play('click',{g:.8});this.flip=false;if(this.beat)this.whisper(this.beat)})})}
     if(lk.state==='front'&&!this.lookLock&&this.dark>.5){for(let i=0;i<this.cues.length;i++){const c=this.cues[i];if(d>=c.d){if(c.f()===1)break;this.cues.splice(i,1);break}}}
     this.invite(d);this.forward(dt);
     // 背景音の推移
-    au.t.cic=lk.state==='back'||this.silence||this.sinceLook<3?0:clamp((74-d)/40);
-    if(lk.state==='front'&&au.t.cover===0){const q=d<45?0:d<92?1:d<150?2:3;au.t.hum=[.55,.5,.42,.3][q];if(!this.silence){au.t.bed0+=([.95,.8,.55,.35][q]-au.t.bed0)*dt*.6;au.t.bed2+=([0,.1,.35,.75][q]-au.t.bed2)*dt*.4}const s=w.slots.get(this.slot());if(s)au.t.room=s.mod==='E'||s.mod==='H'?1:this.gateFront&&this.gate===1?3:0}
+    au.t.cic=lk.state==='back'||this.silence||this.sinceLook<3?0:clamp((74-od)/40);
+    if(lk.state==='front'&&au.t.cover===0){const q=od<45?0:od<92?1:od<150?2:3;au.t.hum=[.55,.5,.42,.3][q];if(!this.silence){au.t.bed0+=([.95,.8,.55,.35][q]-au.t.bed0)*dt*.6;au.t.bed2+=([0,.1,.35,.75][q]-au.t.bed2)*dt*.4}const s=w.slots.get(this.slot());if(s)au.t.room=s.mod==='E'||s.mod==='H'?1:this.gateFront&&this.gate===1?3:0}
     // 扉を叩く音は、横に来ると止む。開いた扉の縁の手は、見ようとすると引っ込む
     if(this.knock!=null&&d>this.knock*L-1.5){const i=this.knock;this.knock=null;this.after(4.2,()=>{w.set(i,{door:{a:.5,sp:.9}});au.play('creak2',{pos:[1.4,1,-i*L-2.5],g:1.3})})}
     const G=w.grip;if(G.g.visible){const dx=G.x-p.x,dz=G.z-p.z,a=Math.abs(wrap(Math.atan2(-dx,-dz)-p.yaw)),D=Math.hypot(dx,dz);if(!G.gone&&(D<4.2||(a<.10&&D<9))){G.gone=.001;au.play('sheet',{pos:[G.x,1.3,G.z],g:.35,lp:1400});au.play('creak2',{pos:[G.x,1,G.z],g:.9,delay:.1,rate:1.3});w.set(Math.floor(-G.z/L),{door:{a:0,sp:2.2}})}if(G.gone){G.gone+=dt;G.x=-1.268-G.gone*2.2;if(G.gone>.25)G.g.visible=false}}
@@ -260,6 +290,6 @@ export class Game{
     const cap=this.gate===1?GATE1:GATE2;this.gateFront=this.gate<3&&d>cap*L-9;
     if(this.gate<3&&d>cap*L-48&&!w.sign.visible&&lk.state==='front'){const m=w.sign;w.wallDecal(m,0,1.55,-cap*L+.006,0);m.userData.b=null;m.position.set(0,1.55,-cap*L+.008);m.rotation.set(0,0,0);m.visible=true;for(let i=cap-2;i<cap;i++)w.set(i,{mod:'A',lamp:{on:i===cap-1?1:.45,fl:false,...(this.gate===2?{c:[1,.42,.24]}:{})}})}
     if(this.gateFront&&d>cap*L-3.2&&lk.state==='front'&&this.dark>.5&&!w.hands.visible&&!(this.scene&&this.scene.beat===6)){this.gateT+=dt;if(this.gateT>4&&!this.gk){this.gk=1;au.play('furi',{pos:[.3,1.6,p.z+1.6],g:.8})}if(this.gateT>8&&this.gk===1){this.gk=2;for(let k=0;k<4;k++)au.play('step'+k,{pos:[0,.1,p.z+6-k*1.1],g:1,delay:k*.7})}
-      if(this.gateT>14){this.gateT=0;this.gk=0;if(this.gate===1){au.cut();this.black(2.0,()=>{au.uncut(1);this.gate=2;w.capF=GATE2;w.sign.visible=false;this.beat=Math.max(this.beat,6);for(let i=GATE1;i<GATE1+24;i++)w.slots.delete(i);w.dirty=true})}else{this.gate=3;this.beginFinale(0)}}}
+      if(this.gateT>14){this.gateT=0;this.gk=0;if(this.gate===1){au.cut();this.black(2.0,()=>{au.uncut(1);this.gate=2;w.capF=GATE2;w.sign.visible=false;this.beat=Math.max(this.beat,6);this.placeAct2();for(let i=GATE1;i<GATE1+24;i++)w.drop(i);w.dirty=true})}else{this.gate=3;this.beginFinale(0)}}}
   }
 }

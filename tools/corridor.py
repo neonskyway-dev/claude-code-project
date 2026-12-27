@@ -107,8 +107,75 @@ def paper(m,sx,z,y,w,h,k,rot,mat=PAPER,d=.012):
     u=np.array([[[k+.02,.0],[k+.98,0]],[[k+.02,1],[k+.98,1]]],float); m.grid(P,np.broadcast_to((-sx,0,0.),P.shape),u,mat,w,h)
 def bag(m,x,z,y,s=1.):
     rev(m,[(.004,-.30*s),(.07*s,-.295*s),(.105*s,-.25*s),(.11*s,-.17*s),(.085*s,-.09*s),(.03*s,-.05*s),(.02*s,-.035*s),(.045*s,-.0*s)],(x,y,z),CLOTH,12); m.cyl((x,y-.04*s,z),(x+.05,y+.10,z),.004,CLOTH,4)
+def rbox(m,c,s,rot,mat):
+    """z軸まわりに傾けた板"""
+    k=M(); k.box([-v/2 for v in s],[v/2 for v in s],mat); a,b=np.cos(rot),np.sin(rot); R=np.array([[a,-b,0],[b,a,0],[0,0,1]])
+    for P,N,UV,mt,w,h in k.p: m.grid(P@R.T+c,np.asarray(N)@R.T,UV+np.array([c[1]*1.7,c[0]]),mt,w,h)
+def seat(m,x,z,ry=0):
+    """黒板(-z)を向いた机と椅子"""
+    m.box((x-.30,.62,z-.20),(x+.30,.645,z+.20),TIMB); m.box((x-.27,.49,z-.17),(x+.27,.62,z+.17),TIMB)
+    for dx in(-.27,.27):
+        for dz in(-.16,.16): m.box((x+dx-.016,0,z+dz-.016),(x+dx+.016,.49,z+dz+.016),TIMBV,skip='-y,+y')
+    q=z+.42; m.box((x-.18,.39,q-.17),(x+.18,.415,q+.17),TIMB); m.box((x-.18,.62,q+.155),(x+.18,.76,q+.175),TIMB)
+    for dx in(-.165,.165):
+        m.box((x+dx-.014,0,q-.165),(x+dx+.014,.39,q-.137),TIMBV,skip='-y,+y'); m.box((x+dx-.014,0,q+.15),(x+dx+.014,.78,q+.178),TIMBV,skip='-y')
+def zwall(m,z,x0,x1,n,rail=True):
+    """廊下を横切る向きの漆喰壁。n=±1 は法線の向き"""
+    w=x1-x0; m.quad((x0,0,z),(w,0,0),(0,.95,0),WAINS,(0,0,n)); m.quad((x0,.95,z),(w,0,0),(0,CE-.95,0),WALL,(0,0,n))
+    for y0,y1,d in((0,.10,.022),(.93,.985,.03),(2.20,2.265,.022)): m.box((x0,y0,z),(x1,y1,z+n*d),TIMB,skip='-z' if n>0 else '+z')
+def corner(m):
+    """右へ折れる角。z=0 から入り x=2.5 へ抜ける。灯は角の中央"""
+    m.quad((-HW,0,0),(2*HW,0,0),(0,0,-3.8),FLOOR,(0,1,0)); m.quad((HW,0,-1.2),(1.2,0,0),(0,0,-2.6),FLOOR,(0,1,0))
+    m.quad((-HW,CE,0),(2*HW,0,0),(0,0,-3.8),CEIL,(0,-1,0)); m.quad((HW,CE,-1.2),(1.2,0,0),(0,0,-2.6),CEIL,(0,-1,0))
+    for sx,b in((-1,-3.8),(1,-1.2)):
+        lwall(m,sx,[(Z0,b,0,.95,WAINS),(Z0,b,.95,CE,WALL)]); strip(m,sx,Z0,b,0,.10,.022); strip(m,sx,Z0,b,.93,.985,.03); strip(m,sx,Z0,b,2.20,2.265,.022)
+        m.box((sx*(HW+.02),0,0),(sx*(HW-.045),CE,Z0),TIMBV)
+    zwall(m,-3.8,-HW,2.43,1); zwall(m,-1.2,HW,2.43,-1)
+    m.box((-HW,2.60,0),(HW,CE,Z0),TIMB,skip='+y'); m.box((2.43,2.60,-1.2),(2.5,CE,-3.8),TIMB,skip='+y')
+    for z0,z1 in((-1.18,-1.245),(-3.755,-3.82)): m.box((2.43,0,z0),(2.5,CE,z1),TIMBV)
+    m.box((HW-.045,0,-1.155),(HW+.05,CE,-1.245),TIMBV); m.box((-HW,0,-3.755),(-HW+.045,CE,-3.8),TIMBV)
+    for x in(-.87,-.43,0,.43,.87): m.box((x-.013,CE-.028,Z0),(x+.013,CE,-3.8),TIMB,skip='+y')
+    lamp(m); m.box((-.95,1.12,-3.775),(1.45,1.98,-3.8),TIMB); m.quad((-.91,1.16,-3.774),(2.32,0,0),(0,.78,0),CORK,(0,0,1)); rng=np.random.default_rng(9)
+    for k in range(9):
+        if k in(2,6): continue
+        x,y=-.72+(k%5)*.47+rng.normal(0,.02),1.75-(k//5)*.38+rng.normal(0,.012); w,h=.23,.32; P=np.array([[[x-w/2,y-h/2,0],[x+w/2,y-h/2,0]],[[x-w/2,y+h/2,0],[x+w/2,y+h/2,0]]])+[0,0,-3.771+.001*k]; j=k%5
+        m.grid(P,np.broadcast_to((0,0,1.),P.shape),np.array([[[j+.02,0],[j+.98,0]],[[j+.02,1],[j+.98,1]]],float),PAPER,w,h)
+RD=((-1.6,-2.9,2.0),(-7.2,-8.5,2.0)); RX=6.6
+def classroom(m):
+    """10mぶん(2スロット)。廊下は中央で板に塞がれ、左の教室を通って抜ける"""
+    m.quad((-HW,0,0),(2*HW,0,0),(0,0,-2*L),FLOOR,(0,1,0))
+    for o in(0,-L):
+        k=M(); frame_ends(k); plain(k,1); ceiling(k); lamp(k); h=RD[0] if o==0 else tuple(v+L if i<2 else v for i,v in enumerate(RD[1])); plain(k,-1,[h],False); frame(k,-1,h)
+        rev(k,[(.028,.17),(.034,.155),(.036,.12),(.075,.105),(.15,.06),(.195,.0)],(-3.5,2.43,-2.5),PIPE,22); k.cyl((-3.5,2.56,-2.5),(-3.5,2.72,-2.5),.006,BLACK,5); rev(k,[(.002,.0),(.022,.006),(.034,.03),(.030,.055),(.016,.08),(.014,.10)],(-3.5,2.435,-2.5),EMIT,12)
+        for P,N,UV,mt,w,q in k.p: P=P+np.array([0,0,o]); m.grid(P,N,UV+(np.array([o,0]) if abs(N[0,0][0])>.9 else np.array([0,o]) if abs(N[0,0][1])>.9 else 0),mt,w,q)
+    x0,x1=-HW-.14,-RX; za,zb=-.3,-9.7; H=2.72
+    for h in RD: m.quad((-HW,0,h[0]),(-.14,0,0),(0,0,h[1]-h[0]),FLOOR,(0,1,0))
+    m.quad((x0,0,za),(x1-x0,0,0),(0,0,zb-za),FLOOR,(0,1,0)); m.quad((x0,H,za),(x1-x0,0,0),(0,0,zb-za),CEIL,(0,-1,0))
+    for z,n in((za,-1),(zb,1)): m.quad((x0,0,z),(x1-x0,0,0),(0,.95,0),WAINS,(0,0,n)); m.quad((x0,.95,z),(x1-x0,0,0),(0,H-.95,0),WALL,(0,0,n)); m.box((x1,.93,z),(x0,.985,z+n*.03),TIMB)
+    cuts=[za,RD[0][0],RD[0][1],RD[1][0],RD[1][1],zb]
+    for a,b in((cuts[0],cuts[1]),(cuts[2],cuts[3]),(cuts[4],cuts[5])): m.quad((x0,0,a),(0,0,b-a),(0,.95,0),WAINS,(-1,0,0)); m.quad((x0,.95,a),(0,0,b-a),(0,H-.95,0),WALL,(-1,0,0))
+    for h in RD: m.quad((x0,2.52,h[0]),(0,0,h[1]-h[0]),(0,H-2.52,0),WALL,(-1,0,0))
+    m.quad((x1,0,za),(0,0,zb-za),(0,.84,0),WAINS,(1,0,0)); m.quad((x1,2.3,za),(0,0,zb-za),(0,H-2.3,0),WALL,(1,0,0)); m.quad((x1,.84,za),(0,0,zb-za),(0,1.46,0),GLASS,(1,0,0))
+    for k in range(17): z=za+(zb-za)*k/16; e=.06 if k%4==0 else .03 if k%2==0 else .012; m.box((x1+.05,.84,z-e),(x1,2.3,z+e),TIMBV)
+    for y in(.84,1.3,1.78,2.27): m.box((x1+.045,y,za),(x1,y+.03,zb),TIMB)
+    # 黒板と教卓
+    m.quad((-5.6,.98,zb+.03),(3.4,0,0),(0,1.10,0),BOARD,(0,0,1))
+    for y in(.93,2.08): m.box((-5.65,y,zb),(-2.15,y+.05,zb+.07),TIMB)
+    for x in(-5.65,-2.2): m.box((x,.93,zb),(x+.05,2.13,zb+.045),TIMBV)
+    m.box((-5.55,.60,-8.95),(-4.65,.90,-9.35),TIMB); m.box((-5.60,.90,-8.92),(-4.60,.93,-9.38),TIMB); m.box((-5.5,0,-9.0),(-4.7,.60,-9.3),TIMB)
+    for z in DZ:
+        for x in DX: seat(m,x,z)
+    # 廊下を塞ぐ板と、積まれた机
+    rng=np.random.default_rng(3)
+    for k,y in enumerate(np.arange(.16,2.75,.235)): rbox(m,(rng.normal(0,.03),y,-5.0+(k%2)*.022),(2.62,.17+.03*rng.random(),.02),rng.normal(0,.035),WAINS)
+    for x in(-.75,.7): m.box((x-.05,0,-5.05),(x+.05,CE,-5.01),TIMBV)
+    rbox(m,(0,1.35,-4.95),(2.9,.16,.022),.62,TIMB); rbox(m,(0,1.35,-4.925),(2.9,.16,.022),-.62,TIMB)
+    for x,y,z in((-.85,0,-4.62),(-.05,0,-4.66),(.80,0,-4.6),(-.45,.66,-4.66)): k=M(); seat(k,x,z); [m.grid(np.asarray(P)+[0,y,0],N,UV,mt,w,q) for P,N,UV,mt,w,q in k.p[:28]]
+DX=(-1.95,-2.62,-4.40,-5.07,-5.74); DZ=(-3.55,-4.65,-5.75,-6.85)
 def mod(name):
     m=M()
+    if name=='K': corner(m)
+    if name=='R': classroom(m)
     if name=='A': shell(m); lamp(m)
     if name=='A2':   # 掲示板と袋掛け
         shell(m); lamp(m); m.box((HW,1.10,-1.35),(HW-.025,2.0,-3.65),TIMB); m.quad((HW-.026,1.14,-1.39),(0,0,-2.22),(0,.82,0),CORK,(-1,0,0)); rng=np.random.default_rng(4); k=0
@@ -153,7 +220,7 @@ def mod(name):
         for x,z,a in((-.8,-1.35,.5),(.7,-3.6,-.6),(.25,-1.2,.25)): m.box((x-.10,CE-.45,z-.006),(x+.10,CE+.02,z+.006),CEIL)
         lamp(m,top=3.22)
     return m
-MODS=['A','A2','B','C','D','E','H']
+MODS=['A','A2','B','C','D','E','H','K','R']
 def finish(m,S=768,pad=2):
     """三角形化とライトマップUVのパッキング"""
     a=sum(max(p[4],.02)*max(p[5],.02) for p in m.p); dens=np.sqrt(S*S*.80/a)

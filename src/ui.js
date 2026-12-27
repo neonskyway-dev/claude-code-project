@@ -13,7 +13,7 @@ export function bindSettings(onChange){
 // いま何をすればよいかの案内。条件が満たされるまで出し続け、済んだら消す
 const G_={
   click:['クリック','視点を動かす'],walk:['W','歩く'],look:['マウス','見回す'],turn:['Space','振り返る'],run:['Shift','速く歩く'],
-  front:['Space','前へ向き直る'],gate:['Space','行き止まり。うしろを見る'],freeze:['','動いてはいけない']};
+  front:['Space','前へ向き直る'],gate:['Space','行き止まり。うしろを見る'],room:['','左の教室を通り抜ける'],freeze:['','動いてはいけない']};
 const TOUCH={walk:'左側をなぞる',look:'右側をなぞる',turn:'右下',front:'右下',gate:'右下'};
 let now='';
 export function guide(id,mode=''){const h=$('hint');if(id===now)return;now=id;if(!id){h.style.opacity=0;return}

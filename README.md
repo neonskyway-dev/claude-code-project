@@ -1,6 +1,6 @@
 # 振り返るな / DO NOT LOOK BACK
 
-夕暮れの木造校舎の廊下を歩くだけの、一人称3D短編ホラー。所要3〜6分。ゲームオーバーなし、エンディングは1つ。
+夕暮れの木造校舎の廊下を歩くだけの、一人称3D短編ホラー。所要4〜7分。ゲームオーバーなし、エンディングは1つ。
 
 ## 遊び方
 **ブラウザで遊ぶ: https://neonskyway-dev.github.io/claude-code-project/**
@@ -25,15 +25,16 @@
 - **舞台は、日が落ちるまでの遊び。** 進むほど夕焼けから残照、月夜、紅へ窓の外が変わる。ひぐらしは、振り返った瞬間に鳴きやむ。
 - **存在は、目の入っていないだるま。** 見つかったとき、片目だけが入る。
 - **背後で見たものは、後で前に来る。** 椅子、存在、そして自分。
+- **通ってきた道は、振り返ると無い。** 折れ曲がった廊下と、通り抜けた教室は、振り返った時にはまっすぐな廊下になっている。机の上のだるまは、通り過ぎた背中へ向き直る。
 - **見方で結果が変わる。** 急な振り返りは整う前の世界を暴き、見つめ続けると灯が尽き、引き返すと進行方向のほうが入れ替わる。
 - **最後に役割が反転する。** 前を歩く人が振り返る回数・長さ・速さは、その回のあなた自身の記録から作られる。
 - 一度も振り返らなくても最後まで進める(結びの一文が変わる)。
 
 ## 構成
 - `src/game.js` 振り返り検知 `LookTracker`、十の拍、道中の出来事、スケア、終幕
-- `src/world.js` 廊下スロット・扉・文字・存在・人物 / `src/shaders.js`・`gfx.js` 描画 / `src/audio.js` 立体音響
+- `src/world.js` 廊下スロット・曲がり角と教室(計算はまっすぐな座標のまま、角の先だけ表示を90度回す)・扉・文字・存在・人物 / `src/shaders.js`・`gfx.js` 描画 / `src/audio.js` 立体音響
 - `tools/` 校舎の形状とGIベイク(`corridor.py`/`bake.py`)、Blenderでの布シミュレーションと人体(`human.py`、bpyが必要)、だるまの顔(`daruma.py`)、音加工(`audio.py`)。結果は `assets/pack.bin` に収録済みで、通常は再実行不要
-- `npm install && npm run build` で `dist/index.html` を再生成、`npm test` で自動プレイヤーの通し検証(Playwrightが必要)。`test/follow.mjs` は画面の案内だけに従って結末まで行けるかの検証
+- `npm install && npm run build` で `dist/index.html` を再生成、`npm test` で自動プレイヤーの通し検証(Playwrightが必要)。`test/follow.mjs` は画面の案内だけに従って結末まで行けるかの検証、`test/zfuzz.mjs` は曲がり角と教室ででたらめに動いても壁を抜けず詰まらないかの検証
 
 ## 素材
 Poly Haven(材質、CC0)、MakeHuman の人体データ(CC0)、OpenGameArt のCC0録音、Kokoro-82M(音声合成、Apache-2.0)、Google Fonts の Yuji Boku / Shippori Mincho / Yomogi / Zen Antique(OFL)、three.js(MIT)。校舎・だるま・衣・環境音は本作のために生成。制作に Blender(bpy)を使用。

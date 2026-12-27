@@ -13,17 +13,27 @@ def texels(g):
     return P,N,mask,A,cid
 def basis(n):
     a=np.where(np.abs(n[:,:1])>.9,[[0,1,0]],[[1,0,0]]); t=np.cross(n,a); t/=np.linalg.norm(t,axis=1)[:,None]; return t,np.cross(n,t)
+def place(name,v,j):
+    """隣のモジュール(j=何個先か)を置く。角の先は右へ折れ、教室は2個ぶんの長さがある"""
+    v=np.asarray(v,float)
+    if name=='K' and j>0: return np.stack([2.5+L*(j-1)-v[...,2],v[...,1],-2.5+v[...,0]],-1)
+    if name=='R' and j>0: j+=1
+    return v+np.array([0,0,-L*j])
+def lamps(name,d):
+    c=[np.array([0,2.46,-2.5])]
+    if name=='R' and d==0: c+=[np.array([0,2.46,-7.5]),np.array([-3.5,2.46,-2.5]),np.array([-3.5,2.46,-7.5])]
+    return [place(name,q,d) for q in c]
 def bake(name,EA=None):
     gA=finish(mod('A'),512); g=finish(mod(name)) if name!='A' else finish(mod('A')); rng=np.random.default_rng(5)
     if EA is None and name!='A': EA=np.load(f'{OUT}/A.npy')
     gA=finish(mod('A')); tris=[];owner=[];prim=[]
     for j in range(-4,5):
-        q=g if j==0 else gA; keep=~np.isin(q['mat'][q['idx'][:,0]],(EMIT,GLASS)); I=q['idx'][keep]; tris.append((q['v']+[0,0,-L*j])[I]); owner.append(np.full(len(I),j)); prim.append(np.where(keep)[0])
+        q=g if j==0 else gA; keep=~np.isin(q['mat'][q['idx'][:,0]],(EMIT,GLASS)); I=q['idx'][keep]; tris.append(place(name,q['v'],j)[I]); owner.append(np.full(len(I),j)); prim.append(np.where(keep)[0])
     tris=np.concatenate(tris).astype('f4');owner=np.concatenate(owner);prim=np.concatenate(prim); sc=rs.EmbreeScene(); TriangleMesh(sc,tris)
     P,N,mask,A,cid=texels(g); S=g['S']; p=P[mask];n=N[mask]; K=len(p); E=np.zeros((8,K)); o=(p+n*.004).astype('f4'); NS=20
     for di,d in enumerate(D):
-        for s in range(NS):
-            u_=rng.normal(size=(K,3)); u_/=np.linalg.norm(u_,axis=1)[:,None]; q=np.array([0,2.46,-L*d-2.5])+u_*.045; w=q-p; r=np.linalg.norm(w,axis=1); w/=r[:,None]
+        for s,lp in [(s,lp) for lp in lamps(name,d) for s in range(NS)]:
+            u_=rng.normal(size=(K,3)); u_/=np.linalg.norm(u_,axis=1)[:,None]; q=lp+u_*.045; w=q-p; r=np.linalg.norm(w,axis=1); w/=r[:,None]
             c=np.maximum(0,(w*n).sum(1)); em=1.; L0=c*em/np.maximum(r*r,.01); f=L0>1e-6
             if f.any():
                 h=sc.run(o[f],w[f].astype('f4'),dists=(r[f]-.012).astype('f4'),query='OCCLUDED'); vis=np.zeros(K); vis[f]=(h==-1) if h.dtype!=bool else ~h; E[di]+=L0*vis/NS

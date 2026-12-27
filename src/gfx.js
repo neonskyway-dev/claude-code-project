@@ -9,13 +9,13 @@ export class Gfx{
     this.shRT=new T.WebGLRenderTarget(1024,1024,{depthTexture:new T.DepthTexture(1024,1024,T.UnsignedIntType)});this.shRT.depthTexture.minFilter=this.shRT.depthTexture.magFilter=T.NearestFilter;
     this.reRT=new T.WebGLRenderTarget(512,512,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
     const V3=n=>Array.from({length:n},()=>new T.Vector3());this.lamps=V3(LN);this.sky=V3(LN);this.sunC=V3(LN);this.oc=Array.from({length:5},()=>new T.Vector4());
-    const u=this.u={uLamp:{value:this.lamps},uSky:{value:this.sky},uSunC:{value:this.sunC},uFig:{value:new T.Vector2(1,0)},uSunD:{value:new T.Vector3(-1,.4,-.3).normalize()},uOc:{value:this.oc},uTime:{value:0},uAmb:{value:.004},uCam:{value:new T.Vector3()},uTP:{value:new T.Vector3()},uTD:{value:new T.Vector3(0,0,-1)},uTC:{value:new T.Vector3()},uTK:{value:new T.Vector4(.80,.965,.006,1)},uSh:{value:this.shRT.depthTexture},uShM:{value:new T.Matrix4()},
+    const u=this.u={uLamp:{value:this.lamps},uSky:{value:this.sky},uSunC:{value:this.sunC},uFig:{value:new T.Vector2(1,0)},uBk:{value:-1},uLeg:{value:0},uBT:{value:new T.Matrix4()},uBI:{value:new T.Matrix4()},uCamO:{value:new T.Vector3()},uTPO:{value:new T.Vector3()},uTDO:{value:new T.Vector3()},uRm:{value:new T.Vector2(1e6,-1)},uSunD:{value:new T.Vector3(-1,.4,-.3).normalize()},uOc:{value:this.oc},uTime:{value:0},uAmb:{value:.004},uCam:{value:new T.Vector3()},uTP:{value:new T.Vector3()},uTD:{value:new T.Vector3(0,0,-1)},uTC:{value:new T.Vector3()},uTK:{value:new T.Vector4(.80,.965,.006,1)},uSh:{value:this.shRT.depthTexture},uShM:{value:new T.Matrix4()},
       uW:{value:new T.Vector4(1,0,0,0)},uPl:{value:0},uAlb:{value:A.alb},uNrm:{value:A.nrm},uLm:{value:A.lm},uLS:{value:A.lmScale},uWS:{value:A.wScale},uMir:{value:0},uRef:{value:1},uRefl:{value:this.reRT.texture},uRes:{value:new T.Vector2()}};
     this.depthMat=new T.MeshBasicMaterial({side:T.DoubleSide});
     this.mods={};
     A.mods.forEach((m,i)=>{const s=A.geo['mod_'+m],g=new T.InstancedBufferGeometry();for(const k of ['position','normal','uv','lm','mat'])g.setAttribute(k,s.attributes[k]);g.setIndex(s.index);
       const a=(n)=>{const b=new T.InstancedBufferAttribute(new Float32Array(48*n),n);b.setUsage(T.DynamicDrawUsage);return b};g.setAttribute('iS',a(1));g.setAttribute('iA',a(4));g.setAttribute('iB',a(4));
-      const me=new T.Mesh(g,new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:corV,fragmentShader:corF,side:T.DoubleSide,uniforms:{...u,uLayer:{value:i}}}));me.frustumCulled=false;this.scene.add(me);this.mods[m]=me});
+      const me=new T.Mesh(g,new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:corV,fragmentShader:corF,side:T.DoubleSide,uniforms:{...u,uLayer:{value:i},uMods:{value:A.mods.length}}}));me.frustumCulled=false;this.scene.add(me);this.mods[m]=me});
     // ポスト処理
     this.fsq=new T.Mesh(new T.PlaneGeometry(2,2));this.fsq.frustumCulled=false;this.fc=new T.Camera();const f=(fs,un)=>new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:fsV,fragmentShader:fs,uniforms:un,depthTest:false,depthWrite:false});
     this.mD=f(downF,{t:{value:null},px:{value:new T.Vector2()},first:{value:0}});this.mU=f(upF,{t:{value:null},px:{value:new T.Vector2()},k:{value:1}});this.mU.blending=T.CustomBlending;this.mU.blendSrc=T.OneFactor;this.mU.blendDst=T.OneFactor;this.mU.transparent=true;
@@ -36,12 +36,12 @@ export class Gfx{
   pass(m,t){this.fsq.material=m;this.r.setRenderTarget(t);this.r.render(this.fsq,this.fc)}
   warmup(){this.r.compile(this.scene,this.cam)}
   render(){
-    const r=this.r,u=this.u,c=this.cam;r.info.reset();c.updateMatrixWorld(true);u.uCam.value.setFromMatrixPosition(c.matrixWorld);
+    const r=this.r,u=this.u,c=this.cam;r.info.reset();c.updateMatrixWorld(true);u.uCam.value.setFromMatrixPosition(c.matrixWorld);if(u.uBk.value>=0){u.uCamO.value.copy(u.uCam.value).applyMatrix4(u.uBI.value);u.uTPO.value.copy(u.uTP.value).applyMatrix4(u.uBI.value);u.uTDO.value.copy(u.uTD.value).transformDirection(u.uBI.value)}
     // 影
     if(u.uTC.value.x>0){const s=this.shCam;s.position.copy(u.uTP.value);s.up.set(0,1,0);s.lookAt(u.uTP.value.clone().add(u.uTD.value));s.updateMatrixWorld(true);u.uShM.value.multiplyMatrices(s.projectionMatrix,s.matrixWorldInverse);this.scene.overrideMaterial=this.depthMat;r.setRenderTarget(this.shRT);r.clear();r.render(this.scene,s);this.scene.overrideMaterial=null}
     // 床の映り込み
     u.uTK.value.w=this.noSh?0:1;const m=this.mir,S=new T.Matrix4().makeScale(1,-1,1);m.projectionMatrix.copy(c.projectionMatrix);m.projectionMatrixInverse.copy(c.projectionMatrixInverse);m.matrixWorldInverse.copy(c.matrixWorldInverse).multiply(S);m.matrixWorld.copy(m.matrixWorldInverse).invert();
-    const cy=u.uCam.value.y;u.uMir.value=1;u.uCam.value.y=-cy;const rt=u.uRefl.value;u.uRefl.value=null;r.setRenderTarget(this.reRT);r.render(this.scene,m);u.uRefl.value=rt;u.uMir.value=0;u.uCam.value.y=cy;
+    const cy=u.uCam.value.y;u.uMir.value=1;u.uCam.value.y=-cy;u.uCamO.value.y*=-1;const rt=u.uRefl.value;u.uRefl.value=null;r.setRenderTarget(this.reRT);r.render(this.scene,m);u.uRefl.value=rt;u.uMir.value=0;u.uCam.value.y=cy;u.uCamO.value.y*=-1;
     r.setRenderTarget(this.rt);r.render(this.scene,c);
     let src=this.rt;this.bl.forEach((b,i)=>{this.mD.uniforms.t.value=src.texture;this.mD.uniforms.px.value.set(1/src.width,1/src.height);this.mD.uniforms.first.value=i?0:1;this.pass(this.mD,b);src=b});
     const ac=r.autoClear;r.autoClear=false;for(let i=this.bl.length-1;i>0;i--){this.mU.uniforms.t.value=this.bl[i].texture;this.mU.uniforms.px.value.set(1/this.bl[i].width,1/this.bl[i].height);this.mU.uniforms.k.value=.78;this.pass(this.mU,this.bl[i-1])}r.autoClear=ac;
