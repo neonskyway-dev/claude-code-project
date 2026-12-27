@@ -32,9 +32,10 @@ export class World{
   /* ---------- スロット ---------- */
   gen(i){const r=rng(this.seed*7919+i*104729);r();const d=O(i*L),act=d<45?0:d<92?1:d<150?2:3;let mod='A';const q=r();
     if(i>1){if(act===0)mod=q<.18?'A2':q<.34?'B':q<.5?'C':q<.6?'D':'A';else if(act===1)mod=q<.16?'A2':q<.33?'B':q<.5?'C':q<.63?'D':q<.76?'E':q<.84?'H':'A';else mod=q<.12?'A2':q<.3?'B':q<.48?'C':q<.58?'D':q<.76?'E':q<.86?'H':'A'}
+    const S_=i===17||i===18||i===22||i===23;if(S_)mod='S';
     const p=[0,.18,.36,.52][act],off=i>3&&r()<p,br=[1,.86,.70,.55][act]*(.85+.3*r()),fl=!off&&i>3&&r()<[.0,.14,.26,.36][act];
     const warm=act>2?[1.0,.50,.24]:LAMP;
-    return{i,mod,pat:0,decay:clamp([.1,.35,.65,.95][act]+(r()-.5)*.2),seed:r()*50,line:0,lamp:{c:warm,on:off?0:br,fl,v:1},door:{a:0,win:r()<.12&&act<3?.16:0,num:i}}}
+    return{i,mod,pat:0,...(S_?{web:0}:{}),decay:clamp([.1,.35,.65,.95][act]+(r()-.5)*.2),seed:r()*50,line:0,lamp:{c:warm,on:S_?(i>20?.62:.95):off?0:br,fl:S_?false:fl,v:1},door:{a:0,win:r()<.12&&act<3?.16:0,num:i}}}
   get(i){let s=this.slots.get(i);if(!s){s=this.gen(i);this.slots.set(i,s)}return s}
   /* ---------- 曲がり角と、通り抜ける教室。keepの間は他の演出に形を書き換えさせない ---------- */
   clearZones(k){const b=this.bend,r=this.room;this.keep??=new Set();const rm=(a,m)=>{for(const i of a){this.keep.delete(i);this.slots.delete(i)}if(m)m.visible=false};
@@ -79,7 +80,7 @@ export class World{
     const prop=(geo,tex,rough,w,h,o={})=>{const m=g.mat({map:tex||undefined,rough,...o}),G=new T.Group(),me=g.mesh(geo,m);G.add(me,this.blob(w,h,.8));G.visible=false;sc.add(G);return{g:G,mats:[m],x:0,z:0,ry:0,y:0}};
     const cb=(a,b,c,d,e,f,k=1)=>box(a,b,c,d,e,f,[k,k,k].map(v=>Math.min(1,v*.95))).toNonIndexed(),cg=[cb(-.19,.40,-.18,.19,.422,.20),cb(-.18,.355,-.17,.18,.40,-.15,.8),cb(-.18,.355,.16,.18,.40,.18,.8),cb(-.18,.67,-.196,.18,.76,-.180),cb(-.18,.52,-.194,.18,.57,-.178),cb(-.16,.16,-.012,.16,.185,.012,.8)];for(const x of [-.175,.175]){cg.push(cb(x-.016,0,-.20,x+.016,.79,-.168),cb(x-.016,0,.155,x+.016,.40,.187),cb(x-.012,.15,-.17,x+.012,.18,.16,.8),cb(x-.012,.36,-.17,x+.012,.40,.16,.8))}
     {const ym=()=>g.mat({rough:.9,tint:[.70,.024,.026]});this.webS=new Strands(86,16,.0062);this.web=g.mesh(this.webS.geo,ym());this.tieS=new Strands(2,56,.0095);this.tie=g.mesh(this.tieS.geo,ym(),false);this.tieM=g.mesh(this.tieS.geo,g.mat({mir:1,rough:.9,tint:[.70,.024,.026]}),false);this.tieM.visible=false;g.scene.add(this.tieM);
-      this.bigM=g.mat({decal:true,map:A.decal,rough:.55,tint:[.62,.022,.016],emi:[.055,.0022,.0016]});const bg=this.bigG=new T.PlaneGeometry(1,1,20,8);col(bg,[1,1,1]);this.big=g.mesh(bg,this.bigM,false);this.big.renderOrder=3;this.big.visible=false;g.scene.add(this.big);this.web.visible=this.tie.visible=false;g.scene.add(this.web,this.tie)}
+      this.bigM=g.mat({decal:true,map:A.decal,rough:.55,tint:[.62,.022,.016],emi:[.055,.0022,.0016]});this.bigM.uniforms.uWin.value=2;const bg=this.bigG=new T.PlaneGeometry(1,1,20,8);col(bg,[1,1,1]);this.big=g.mesh(bg,this.bigM,false);this.big.renderOrder=3;this.big.visible=false;g.scene.add(this.big);this.web.visible=this.tie.visible=false;g.scene.add(this.web,this.tie)}
     const chairG=mergeGeometries(cg);this.chairs=Array.from({length:9},()=>prop(chairG,null,.45,.8,.8,{layer:5,sc:1.3}));this.exts=Array.from({length:12},()=>prop('daruma',A.tex.daruma,.34,.5,.5));
     // 存在
     const E=this.entity={g:new T.Group(),mats:[],x:0,z:0,ry:Math.PI,y:0,fingers:0};const cloth=g.mat({layer:7,sc:2.6,rough:.80,tint:[.34,.28,.30]}),skin=g.mat({skin:true,rough:.35}),f0=g.mat({map:A.tex.face0,rough:.34}),f1=g.mat({map:A.tex.face1,rough:.34});E.mats=[cloth,skin,f0,f1];
@@ -88,7 +89,8 @@ export class World{
     E.hR=[];E.hL=[];const hp=(o,s)=>{o.position.set(s*.125,.90,.425);o.rotation.set(-.24,0,Math.PI-s*.20);o.scale.set(s*1.02,1.02,1.02)};for(const s of [1,-1]){const c=add(E.g,'cuff',cloth);hp(c,s);c.rotation.x=-.66}for(let k=0;k<6;k++){const a=add(E.g,'hand'+k,skin),b=add(E.g,'hand'+k,skin);hp(a,1);hp(b,-1);E.hR.push(a);E.hL.push(b)}
     E.bl=this.blob(1.5,1.5,.9);E.g.add(E.bl);E.g.visible=false;sc.add(E.g);this.fingers(0);
     // 前を歩く人
-    this.men=Array.from({length:6},(_,ix)=>{const mir=ix===4,j=g.mat({mir,layer:7,sc:3.4,rough:.85,tint:[.30,.31,.36]}),h=g.mat({mir,rough:.55}),tr=g.mat({mir,layer:7,sc:3.4,rough:.85,tint:[.34,.33,.33]}),M={g:new T.Group(),mats:[j,h,tr],x:0,z:0,ry:0,y:0,ph:0};M.top=new T.Group();M.g.add(M.top);add(M.top,'mtorso',j);add(M.top,'mhands',h);M.head=new T.Group();M.head.add(g.mesh('mhead',h));M.top.add(M.head);M.lg=[1,-1].map(s=>{const a=new T.Group();a.position.set(s*.095,.87,0);a.add(g.mesh('mthigh',tr));const b=new T.Group();b.position.set(0,-.42,0);b.add(g.mesh('mshin',tr));a.add(b);M.g.add(a);return[a,b]});
+    this.men=Array.from({length:6},(_,ix)=>{const mir=ix===4,j=g.mat({mir,layer:7,sc:3.4,rough:.85,tint:[.30,.31,.36]}),h=g.mat({mir,rough:.55}),tr=g.mat({mir,layer:7,sc:3.4,rough:.85,tint:[.34,.33,.33]}),M={g:new T.Group(),mats:[j,h,tr],x:0,z:0,ry:0,y:0,ph:0};M.top=new T.Group();M.g.add(M.top);add(M.top,'mtorso',j);add(M.top,'mhands',h);M.head=new T.Group();M.head.add(g.mesh('mhead',h));M.top.add(M.head);const sh=new T.SphereGeometry(1,16,12);sh.scale(.059,.054,.150);sh.translate(0,-.402,-.064);{const P=sh.attributes.position;for(let i=0;i<P.count;i++)P.setY(i,Math.max(-.450,P.getY(i)))}sh.computeVertexNormals();const sg=mergeGeometries([col(sh,[.34,.32,.27]).toNonIndexed(),box(-.050,-.4515,-.195,.050,-.438,.075,[.30,.12,.05]).toNonIndexed()]);      // 上履き
+      M.lg=[1,-1].map(s=>{const a=new T.Group();a.position.set(s*.095,.87,0);a.add(g.mesh('mthigh',tr));const b=new T.Group();b.position.set(0,-.42,0);b.add(g.mesh('mshin',tr),g.mesh(sg,h));a.add(b);M.g.add(a);return[a,b]});
       const tg=new T.CylinderGeometry(.018,.024,.17,10);tg.rotateX(Math.PI/2);tg.translate(.205,1.10,-.33);M.top.add(g.mesh(col(tg,[.03,.03,.03]),h));if(ix<4)M.g.add(this.blob(.8,.8,.85));if(ix===4)M.g.traverse(o=>o.layers.disable(1));M.g.visible=false;sc.add(M.g);return M});    // 4=鏡に映る自分 5=自分の足元
     // 目を覆う手 / 差し伸べる手(カメラの子)
     this.hands=new T.Group();const hm=this.hm=g.mat({skin:true,rough:.42,emi:[.008,.0065,.005]});this.hl=g.mesh('handcover',hm,false);this.hr=g.mesh('handcover',hm,false);this.hr.scale.x=-1;this.hands.add(this.hl,this.hr);const cm=this.cm=g.mat({layer:7,sc:4,rough:.8});for(const h of [this.hl,this.hr]){const c=g.mesh('cuff',cm,false);c.position.set(0,-.085,.005);c.scale.set(.86,1.15,.86);h.add(c)}this.hands.visible=false;g.cam.add(this.hands);
@@ -137,13 +139,16 @@ export class World{
     for(const m in g.mods){const G=g.mods[m].geometry;G.instanceCount=n[m];g.mods[m].visible=n[m]>0;for(const k of ['iS','iA','iB'])G.attributes[k].needsUpdate=true;g.mm[m].visible=!!g.uMZ.value&&n[m]>0}}
   mirror(z){const g=this.g;g.uMZ.value=g.u.uMW.value=z;if(!z){for(const m in g.mm)g.mm[m].visible=false;if(this.tieM)this.tieM.visible=false;if(this.men)this.men[4].g.visible=false}}
   /* 毛糸を、その人の足首に一巻きして、道の糸(z=z1)までつなぐ */
-  tieTo(m,z1){const c=m.lg[0][1];c.updateWorldMatrix(true,false);const a=c.localToWorld(new T.Vector3(0,-.335,.0)),l=z1-a.z,n=Math.max(.05,Math.abs(l)),d=Math.min(.45,n),mx=(p,q,k)=>p+(q-p)*k,cl=k=>Math.max(0,Math.min(1,k));
+  tieTo(m,z1){const c=m.lg[0][1];c.updateWorldMatrix(true,false);const a=c.localToWorld(new T.Vector3(0,-.300,.0)),l=z1-a.z,n=Math.max(.05,Math.abs(l)),d=Math.min(.45,n),mx=(p,q,k)=>p+(q-p)*k,cl=k=>Math.max(0,Math.min(1,k));
     this.tieS.put(0,q=>{const s=q*n,z=a.z+Math.sign(l)*(s+.07*(1-q)),k=cl(s/d);return[mx(a.x,wob(z),cl(s/Math.min(1.1,n))),mx(a.y,.008,1-(1-k)*(1-k)),z]},[1,0,0]);
-    this.tieS.put(1,q=>{const t=q*Math.PI*6,o=c.localToWorld(new T.Vector3(Math.cos(t)*.071,-.335+.022*(q-.5)*2,Math.sin(t)*.082-.012));return[o.x,o.y,o.z]},[0,1,0])}
+    this.tieS.put(1,q=>{const t=q*Math.PI*6,o=c.localToWorld(new T.Vector3(Math.cos(t)*.071,-.300+.022*(q-.5)*2,Math.sin(t)*.082-.012));return[o.x,o.y,o.z]},[0,1,0])}
   /* 大きな字。振り返った目の高さから見ると、まっすぐ正面を向いて読める形に、壁へ引き伸ばして描く。wall=0なら突き当たりに描く */
   bigLetter(k,px,pz,side,D,sz){const P=this.bigG.attributes.position,U=this.bigG.attributes.uv,Nn=this.bigG.attributes.normal,MI=[0,1,2,3,4,5,6,7,4,0][k],um=Math.min(.86,.6745*this.g.cam.aspect*.94),u0=Math.max(um-.54,um*.38),s=um-u0;
     for(let i=0;i<P.count;i++){const a=U.getX(i),b=U.getY(i);if(side){const u=side>0?um-a*s:u0+a*s,X=1.25*side-px,Z=Math.abs(X)/u,y=1.65+(b-.5)*s*Z;P.setXYZ(i,1.25*side,y,pz+Z);Nn.setXYZ(i,-side,0,0)}else{P.setXYZ(i,(.5-a)*sz,1.52+(b-.5)*sz,D);Nn.setXYZ(i,0,0,-1)}}
     P.needsUpdate=Nn.needsUpdate=true;this.big0=Float32Array.from(P.array);this.bigM.uniforms.uUV.value.set(MI%4*.25,(MI/4|0)*.25+.25,.25,-.25);this.bigM.uniforms.uOp.value=0;this.big.visible=true}
   bigWarp(){if(!this.big.visible)return;const W=this.W,id=W.x===1&&!W.y&&!W.z&&!W.w;if(id&&this._bid)return;this._bid=id;const P=this.bigG.attributes.position,b=this.big0,v=new T.Vector3();for(let i=0;i<P.count;i++){this.warp(b[i*3],b[i*3+1],b[i*3+2],v);P.setXYZ(i,v.x,v.y,v.z)}P.needsUpdate=true}
+  // 床に座って、足を前へ投げ出した姿。k=1で立ち上がりきる
+  sitMan(M,k){const h=.14+.73*k;M.y=h-.87;M.lg.forEach(([p,q],n)=>{const f=(.74+n*.075)*Math.pow(1-k,1.3),D=Math.min(.868,Math.hypot(h-.005,f)),a=Math.acos(clamp((.42*.42+D*D-.45*.45)/(.84*D),-1,1)),b=Math.PI-Math.acos(clamp((.42*.42+.45*.45-D*D)/(2*.42*.45),-1,1));
+    p.rotation.set(Math.atan2(f,h)+a,0,(n?-1:1)*(.15+n*.05)*(1-k),'ZXY');q.rotation.set(-b,0,0)})}
   walkMan(M,v,dt){M.ph+=v*dt*4.1;const w=clamp(v/.9),p=M.ph;M.lg.forEach(([a,b],k)=>{const s=Math.sin(p+k*Math.PI),c=Math.cos(p+k*Math.PI);a.rotation.x=s*.46*w;b.rotation.x=-Math.max(0,c*.75+.12)*w});M.top.position.y=Math.abs(Math.cos(p))*.022*w;M.top.rotation.z=Math.sin(p)*.018*w;M.top.rotation.y=Math.sin(p)*.05*w}
 }

@@ -2,13 +2,17 @@ import {Gfx,T} from './gfx.js';import {loadPack} from './assets.js';import {Worl
 import {$,S,save,show,bindSettings} from './ui.js';
 (async()=>{
   const cv=$('c');let A,g;
-  try{A=await loadPack(p=>{$('bar').firstChild.style.width=p*100+'%'});g=new Gfx(cv,A)}catch(e){console.error(e);$('lt').textContent='この環境では3D描画(WebGL2)を開始できませんでした。';return}
+  try{A=await loadPack(p=>{$('bar').firstChild.style.width=p*100+'%'});g=new Gfx(cv,A)}catch(e){console.error(e);$('lt').textContent=e.net?'素材を読み込めませんでした。電波のよい所で、もう一度開いてください。':'この環境では3D描画(WebGL2)を開始できませんでした。';return}
   const w=new World(g),au=new Audio(),G=window.__G=new Game(g,w,au);
-  const applyQ=()=>g.setQuality(S.q==='auto'?'mid':S.q);applyQ();
+  const touch=matchMedia('(pointer:coarse)').matches&&!matchMedia('(pointer:fine)').matches;const applyQ=()=>{g.setQuality(S.q==='auto'?'mid':S.q,touch);sk=0;acc=n=0;was=null;goal=22.5};let was=null,goal=22.5,acc=0,n=0,sk=0;applyQ();
+  // 自動画質: 24コマの平均が目標より遅ければ下げる。切り替え直後のコマは数えない
+  G.adapt=raw=>{if(S.q!=='auto'||raw>400||sk-->0)return;acc+=raw;if(++n<24)return;const m=acc/n;acc=n=0;
+    if(was&&m>was.m*.93&&m<37){goal=37;g.setLevel(was.lv);was=null;sk=12;return}was=null;      // 下げても速くならない=端末側が毎秒30コマに抑えている(省電力など)。元の画質に戻す
+    if(m>goal&&g.lv<5){was={m,lv:g.lv};g.setLevel(Math.min(5,g.lv+(m>50?3:m>33?2:1)));sk=12}};
   bindSettings(k=>{if(k==='vol')au.setVol(S.vol);if(k==='q')applyQ();if(k==='soft')w.soft=S.soft});w.soft=S.soft;
   addEventListener('resize',()=>g.resize());
   // ---- 入力
-  const K=G.keys,touch=matchMedia('(pointer:coarse)').matches&&!matchMedia('(pointer:fine)').matches;G.touch=touch;let locked=false,drag=false,noLock=false,lastUnlock=0;
+  const K=G.keys;G.touch=touch;let locked=false,drag=false,noLock=false,lastUnlock=0;
   const lock=async()=>{if(touch||noLock)return;try{await cv.requestPointerLock()}catch(e){if(performance.now()-lastUnlock>1600)noLock=true}};
   const look=(dx,dy,k=1)=>{if(G.paused||(G.state!=='play'&&G.state!=='finale'))return;G.look(-dx*.0021*S.sens*k,-dy*.0021*S.sens*k*(S.inv?-1:1))};
   document.addEventListener('mousemove',e=>{if(locked||(drag&&noLock)){if(Math.abs(e.movementX)<600)look(e.movementX,e.movementY)}});
@@ -31,10 +35,10 @@ import {$,S,save,show,bindSettings} from './ui.js';
   let starting=false;$('start').onclick=async()=>{if(starting)return;starting=true;$('start').blur();lock();try{if(!au.ok)await au.init(A.snd,S.vol)}catch(e){console.warn(e)}G.start();starting=false};
   $('end').onclick=()=>{if(G.canLeave){G.toTitle()}};
   G.onUI={title:v=>{show('title',v);if(touch)$('tp').style.display=$('tb').style.display=v?'none':'block'},end:v=>{show('end',v);if(v)$('tp').style.display=$('tb').style.display='none'}};
-  G.toTitle();G.frame(1/60);
+  G.toTitle();g.warmup();G.frame(1/60);
   await new Promise(r=>setTimeout(r,30));$('bar').firstChild.style.width='100%';show('load',false);
-  let ul=0,last=performance.now(),acc=0,n=0;const manual=location.hash==='#manual';
+  let ul=0,last=performance.now();const manual=location.hash==='#manual';
   const tick=now=>{requestAnimationFrame(tick);if(manual)return;let dt=Math.min(.05,(now-last)/1000);const raw=now-last;last=now;if(G.paused){return}G.drag=noLock;const live=G.state==='play'||G.state==='finale';ul=live&&!locked&&!noLock&&!touch?ul+dt:0;G.needClick=ul>.5;G.frame(dt);
-    if(S.q==='auto'&&raw<400){acc+=raw;if(++n>=50){const m=acc/n;if(m>23&&g.scale>.42){g.scale*=m>36?.75:.87;if(g.scale<.7)g.q.ref=.3;if(g.scale<.55){g.q.ms=0;g.p.shaft.value=0}g.resize()}acc=0;n=0}}};
+    G.adapt(raw)};
   requestAnimationFrame(tick);
 })();

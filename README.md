@@ -5,7 +5,7 @@
 ## 遊び方
 **ブラウザで遊ぶ: https://neonskyway-dev.github.io/claude-code-project/**
 
-手元で動かす場合: このリポジトリには完成ファイルを含めていません。まず `npm install && npm run build` を実行し、できた `dist/index.html` をPCのブラウザ(Chrome / Edge / Firefox / Safariの最新版、WebGL2)で開くだけ。サーバーもネット接続も不要。**ヘッドホン推奨。**
+手元で動かす場合: このリポジトリには完成ファイルを含めていません。まず `npm install && npm run build` を実行し、できた `offline/index.html` をPCのブラウザ(Chrome / Edge / Firefox / Safariの最新版、WebGL2)で開くだけ。サーバーもネット接続も不要。**ヘッドホン推奨。**
 
 | 操作 | |
 |---|---|
@@ -22,6 +22,7 @@
 ## 仕組み(ネタバレ)
 - **一本の毛糸。** 始まりで自分の足首に結ばれている糸、廊下の糸、張り巡らされた糸、最後に前を歩く人の足首の糸は、同じ一本。
 - **大鏡。** 一つ目の角には自分の姿が、二つ目の角には自分の背中が映る。最後に前を歩くのは、その背中。
+- **振り返らない人にも。** 誘いに応じないと、影、伸びてくる指、壁を追い越す手形、暗がりを駆け抜けて前に立つもの、と、うしろにいるものの方から前へ出てくる。
 - **手。** 目を覆われ、顔を見るたびに、自分の指先が赤く、肌が白くなる。終幕の前に、袖も赤い衣に変わる。
 - **振り返り1回が、わらべ唄の1音になる。** 字は振り返った目の前に浮かび、歌がどこまで来たかが画面の上に出る。赤いものが一つ手前の灯の下へ来る。 「だ・る・ま・さ・ん・が・こ・ろ・ん・だ」が背後の壁に増えていき、存在は背中に回した手の指で回数を数えている。
 - **動くのは存在ではなく空間。** 見つめると廊下そのものが縮み、捩れ、灯が遠くから死んでいく。
@@ -38,7 +39,7 @@
 - `src/game.js` 振り返り検知 `LookTracker`、十の拍、道中の出来事、スケア、終幕
 - `src/world.js` 廊下スロット・曲がり角と教室(計算はまっすぐな座標のまま、角の先だけ表示を90度回す)・扉・文字・存在・人物 / `src/shaders.js`・`gfx.js` 描画 / `src/audio.js` 立体音響
 - `tools/` 校舎の形状とGIベイク(`corridor.py`/`bake.py`)、Blenderでの布シミュレーションと人体(`human.py`、bpyが必要)、だるまの顔(`daruma.py`)、音加工(`audio.py`)。結果は `assets/pack.bin` に収録済みで、通常は再実行不要
-- `npm install && npm run build` で `dist/index.html` を再生成、`npm test` で自動プレイヤーの通し検証(Playwrightが必要)。`test/follow.mjs` は画面の案内だけに従って結末まで行けるかの検証、`test/zfuzz.mjs` は曲がり角と教室ででたらめに動いても壁を抜けず詰まらないかの検証、`test/onigokko.mjs` は終幕で止まる人・走る人の違いの検証、`test/clues.mjs` は話の手がかり(糸・鏡・手)の撮影
+- `npm install && npm run build` で公開版 `dist/`(画面と素材を分け、読み込みの進み具合を表示)と1ファイル版 `offline/index.html` を再生成、`npm test` で自動プレイヤーの通し検証(Playwrightが必要)。`test/follow.mjs` は画面の案内だけに従って結末まで行けるかの検証、`test/zfuzz.mjs` は曲がり角と教室ででたらめに動いても壁を抜けず詰まらないかの検証、`test/onigokko.mjs` は終幕で止まる人・走る人の違いの検証、`test/clues.mjs` は話の手がかり(糸・鏡・手)の撮影
 
 ## 素材
 Poly Haven(材質、CC0)、MakeHuman の人体データ(CC0)、OpenGameArt のCC0録音、Kokoro-82M(音声合成、Apache-2.0)、Google Fonts の Yuji Boku / Shippori Mincho / Yomogi / Zen Antique(OFL)、three.js(MIT)。校舎・だるま・衣・環境音は本作のために生成。制作に Blender(bpy)を使用。

@@ -1,0 +1,8 @@
+// 公開版(画面と素材が別ファイル)がサーバー越しに読み込めるか、棒が伸びるか、失敗時に案内が出るか、自動画質が段を下げるか
+import http from 'node:http';import fs from 'node:fs';import {createRequire} from 'node:module';const {chromium}=createRequire('/')('playwright');let fail=0,hits=0;
+const sv=http.createServer((q,r)=>{const f='dist'+q.url.split('?')[0].replace(/\/$/,'/index.html');if(/pack/.test(f)){hits++;if(fail||hits===1){r.writeHead(503);return r.end()}}if(!fs.existsSync(f)){r.writeHead(404);return r.end()}const b=fs.readFileSync(f);r.writeHead(200,{'content-type':/html/.test(f)?'text/html':'text/plain'});if(!/pack/.test(f))return r.end(b);let o=0;const t=setInterval(()=>{r.write(b.subarray(o,o+=1e6));if(o>=b.length){clearInterval(t);r.end()}},60)}).listen(0);
+const U='http://127.0.0.1:'+sv.address().port+'/',b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage(),err=[];p.on('pageerror',e=>err.push(e.message));
+await p.goto(U+'#manual');const w=[];while(!(await p.evaluate(()=>window.__G&&document.getElementById('load').classList.contains('off')))){w.push(parseInt(await p.evaluate(()=>document.querySelector('#bar i').style.width||0)));await p.waitForTimeout(120)}
+console.log('棒',[...new Set(w)].join(','),'取得回数',hits,'(1回目は失敗させた)',err);
+console.log('自動画質',await p.evaluate(()=>{const G=__G,o=[];const f=(ms,n)=>{for(let i=0;i<n;i++)G.adapt(ms);o.push(ms+'ms→段'+G.g.lv+' '+G.g.w+'x'+G.g.h)};f(16,200);f(33.4,300);G.g.setLevel(0);f(33.4,99);f(60,24);f(48,40);f(38,40);f(20,99);G.g.render();return o}));
+fail=1;const q=await b.newPage();await q.goto(U+'#manual');await q.waitForTimeout(7000);console.log('失敗時',await q.textContent('#lt'));await b.close();sv.close();

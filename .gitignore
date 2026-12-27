@@ -1,5 +1,6 @@
 node_modules/
 dist/
+offline/
 shots/
 *.zip
 __pycache__/

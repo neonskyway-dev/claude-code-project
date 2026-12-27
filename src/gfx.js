@@ -20,10 +20,10 @@ export class Gfx{
     // ポスト処理
     this.fsq=new T.Mesh(new T.PlaneGeometry(2,2));this.fsq.frustumCulled=false;this.fc=new T.Camera();const f=(fs,un)=>new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:fsV,fragmentShader:fs,uniforms:un,depthTest:false,depthWrite:false});
     this.mD=f(downF,{t:{value:null},px:{value:new T.Vector2()},first:{value:0}});this.mU=f(upF,{t:{value:null},px:{value:new T.Vector2()},k:{value:1}});this.mU.blending=T.CustomBlending;this.mU.blendSrc=T.OneFactor;this.mU.blendDst=T.OneFactor;this.mU.transparent=true;
-    this.p={tC:{value:null},tD:{value:null},tB:{value:null},res:{value:new T.Vector2()},shaft:{value:1},exp_:{value:1},black:{value:1},ca:{value:.012},vig:{value:.50},grain:{value:.045},near:{value:.03},far:{value:140},fog:{value:.023},desat:{value:.12},smear:{value:0},red:{value:0},fogC:{value:new T.Vector3(.0012,.0018,.0016)},ivp:{value:new T.Matrix4()},gl:{value:Array.from({length:12},()=>new T.Vector4())},gc:{value:Array.from({length:12},()=>new T.Vector3())},glare:{value:new T.Vector4(.5,.5,0,0)}};
+    this.p={tC:{value:null},tD:{value:null},tB:{value:null},res:{value:new T.Vector2()},shaft:{value:1},exp_:{value:1},black:{value:1},ca:{value:.012},vig:{value:.50},grain:{value:.045},near:{value:.03},far:{value:140},fog:{value:.023},desat:{value:.12},smear:{value:0},red:{value:0},fogC:{value:new T.Vector3(.0012,.0018,.0016)},ivp:{value:new T.Matrix4()},gl:{value:Array.from({length:12},()=>new T.Vector4())},gc:{value:Array.from({length:12},()=>new T.Vector3())},glare:{value:new T.Vector4(.5,.5,0,0)},hood:{value:new T.Vector2(1,0)}};
     Object.assign(this.p,u);this.mC=f(compF,this.p);this.scale=1;this.q={ms:4,ref:.5,px:1.5,sh:1};this.resize();
   }
-  setQuality(n){this.q={high:{ms:4,ref:.6,px:2,sf:1},mid:{ms:4,ref:.45,px:1.25,sf:1},low:{ms:0,ref:.3,px:.8,sf:0}}[n];this.scale=1;this.p.shaft.value=this.q.sf;this.resize()}
+  setQuality(n,touch){this.lv=0;this.q={high:{ms:4,ref:.6,px:2,sf:1},mid:{ms:4,ref:.45,px:1.25,sf:1},low:{ms:0,ref:.3,px:.8,sf:0}}[n];if(touch&&n!=='high'){this.q.ref=.35;this.q.sh=512}this.base=this.q;const z=this.q.sh||1024;if(this.shRT.width!==z)this.shRT.setSize(z,z);this.scale=1;this.p.shaft.value=this.q.sf;this.resize()}
   resize(){const W=innerWidth||1280,H=innerHeight||720;let pr=Math.min(devicePixelRatio||1,this.q.px)*this.scale;const cap=Math.sqrt(3.4e6/(W*H*pr*pr));if(cap<1)pr*=cap;const w=Math.max(2,W*pr|0),h=Math.max(2,H*pr|0);
     this.r.setPixelRatio(1);this.r.setSize(w,h,false);this.cam.aspect=W/H;this.cam.updateProjectionMatrix();this.w=w;this.h=h;
     this.rt?.dispose();this.rt?.depthTexture?.dispose();this.rt=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples:this.q.ms,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)});
@@ -35,14 +35,18 @@ export class Gfx{
     if(o.decal){m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-2}return m}
   mesh(geo,m,cast=true){const me=new T.Mesh(typeof geo==='string'?this.A.geo[geo]:geo,m);me.frustumCulled=false;if(cast)me.layers.enable(1);return me}
   pass(m,t){this.fsq.material=m;this.r.setRenderTarget(t);this.r.render(this.fsq,this.fc)}
-  warmup(){this.r.compile(this.scene,this.cam)}
+  // 遊んでいる途中で初めて使う物の準備を、読み込み中に済ませておく(途中のひっかかりを防ぐ)
+  warmup(){const r=this.r;r.setRenderTarget(this.rt);r.compile(this.scene,this.cam);r.setRenderTarget(null);this.scene.traverse(o=>{const u=o.material?.uniforms;if(u?.uMap?.value)r.initTexture(u.uMap.value)})}
+  // 自動画質: 重ければ段を下げる。0が元の画質
+  setLevel(k){const b=this.base,L=[[1],[.86],[.74,.35],[.64,.3,2],[.54,.26,0,0],[.44,.22,0,0,1]][this.lv=k];this.scale=L[0];this.q={...b,ref:Math.min(b.ref,L[1]??1),ms:Math.min(b.ms,L[2]??9),half:!!L[4]};this.p.shaft.value=L[3]===0?0:b.sf;this.resize()}
   render(){
     const r=this.r,u=this.u,c=this.cam;r.info.reset();c.updateMatrixWorld(true);u.uCam.value.setFromMatrixPosition(c.matrixWorld);if(u.uBk.value>=0){u.uCamO.value.copy(u.uCam.value).applyMatrix4(u.uBI.value);u.uTPO.value.copy(u.uTP.value).applyMatrix4(u.uBI.value);u.uTDO.value.copy(u.uTD.value).transformDirection(u.uBI.value)}
     // 影
     if(u.uTC.value.x>0){const s=this.shCam;s.position.copy(u.uTP.value);s.up.set(0,1,0);s.lookAt(u.uTP.value.clone().add(u.uTD.value));s.updateMatrixWorld(true);u.uShM.value.multiplyMatrices(s.projectionMatrix,s.matrixWorldInverse);this.scene.overrideMaterial=this.depthMat;r.setRenderTarget(this.shRT);r.clear();r.render(this.scene,s);this.scene.overrideMaterial=null}
     // 床の映り込み
     u.uTK.value.w=this.noSh?0:1;const m=this.mir,S=new T.Matrix4().makeScale(1,-1,1);m.projectionMatrix.copy(c.projectionMatrix);m.projectionMatrixInverse.copy(c.projectionMatrixInverse);m.matrixWorldInverse.copy(c.matrixWorldInverse).multiply(S);m.matrixWorld.copy(m.matrixWorldInverse).invert();
-    const cy=u.uCam.value.y;u.uMir.value=1;u.uCam.value.y=-cy;u.uCamO.value.y*=-1;const rt=u.uRefl.value;u.uRefl.value=null;r.setRenderTarget(this.reRT);r.render(this.scene,m);u.uRefl.value=rt;u.uMir.value=0;u.uCam.value.y=cy;u.uCamO.value.y*=-1;
+    const cy=u.uCam.value.y;u.uMir.value=1;u.uCam.value.y=-cy;u.uCamO.value.y*=-1;const rt=u.uRefl.value;u.uRefl.value=null;const mm=[];for(const k in this.mm){const q=this.mm[k];if(q.visible){mm.push(q);q.visible=false}}      // 床の映り込みの中の鏡までは描かない
+    if(!this.q.half||!(this.fr=(this.fr||0)+1&1)){r.setRenderTarget(this.reRT);r.render(this.scene,m)}for(const q of mm)q.visible=true;u.uRefl.value=rt;u.uMir.value=0;u.uCam.value.y=cy;u.uCamO.value.y*=-1;
     r.setRenderTarget(this.rt);r.render(this.scene,c);
     let src=this.rt;this.bl.forEach((b,i)=>{this.mD.uniforms.t.value=src.texture;this.mD.uniforms.px.value.set(1/src.width,1/src.height);this.mD.uniforms.first.value=i?0:1;this.pass(this.mD,b);src=b});
     const ac=r.autoClear;r.autoClear=false;for(let i=this.bl.length-1;i>0;i--){this.mU.uniforms.t.value=this.bl[i].texture;this.mU.uniforms.px.value.set(1/this.bl[i].width,1/this.bl[i].height);this.mU.uniforms.k.value=.78;this.pass(this.mU,this.bl[i-1])}r.autoClear=ac;

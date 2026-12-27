@@ -1,8 +1,8 @@
 """木造校舎の廊下モジュールの形状生成。左=窓、右=漆喰壁と教室。各モジュールは z=0..-5m、断面は共通なので任意の順に連結できる。"""
 import numpy as np
 L=5.0; HW=1.3
-WALL,GLASS,FLOOR,WAINS,CEIL,TIMB,RUST,EMIT,BLACK,PIPE,STEEL,PAPER,BOARD,TIMBV,CLOTH,CORK,TILE,MIRROR=range(18)
-ALB={WALL:.50,GLASS:.05,FLOOR:.20,WAINS:.19,CEIL:.22,TIMB:.13,TIMBV:.13,RUST:.18,EMIT:.8,BLACK:.02,PIPE:.5,STEEL:.35,PAPER:.6,BOARD:.06,CLOTH:.3,CORK:.25,TILE:.5,MIRROR:.1}
+WALL,GLASS,FLOOR,WAINS,CEIL,TIMB,RUST,EMIT,BLACK,PIPE,STEEL,PAPER,BOARD,TIMBV,CLOTH,CORK,TILE,MIRROR,SHOE,SHOER=range(20)
+ALB={WALL:.50,GLASS:.05,FLOOR:.20,WAINS:.19,CEIL:.22,TIMB:.13,TIMBV:.13,RUST:.18,EMIT:.8,BLACK:.02,PIPE:.5,STEEL:.35,PAPER:.6,BOARD:.06,CLOTH:.3,CORK:.25,TILE:.5,MIRROR:.1,SHOE:.5,SHOER:.2}
 class M:
     def __init__(s): s.p=[]           # patches: (P[nv,nu,3],N[nv,nu,3],UV[nv,nu,2],mat,wm,hm)
     def grid(s,P,N,UV,mat,w,h): s.p.append((np.asarray(P,float),np.asarray(N,float),np.asarray(UV,float),mat,w,h))
@@ -124,6 +124,21 @@ def zwall(m,z,x0,x1,n,rail=True):
     w=x1-x0; m.quad((x0,0,z),(w,0,0),(0,.95,0),WAINS,(0,0,n)); m.quad((x0,.95,z),(w,0,0),(0,CE-.95,0),WALL,(0,0,n))
     for y0,y1,d in((0,.10,.022),(.93,.985,.03),(2.20,2.265,.022)): m.box((x0,y0,z),(x1,y1,z+n*d),TIMB,skip='-z' if n>0 else '+z')
 MW=.62
+def lockers(m):
+    """昇降口の下駄箱。両側に並ぶ。上履きは実行時に消せるよう別の材質"""
+    h=(-.35,-4.65,2.1); d=.40; shell(m,'wall',lh=[h],rh=[h]); lamp(m); rng=np.random.default_rng(8); nc,nr=10,5; w=(h[0]-h[1])/nc; y0=.12; hh=(2.04-y0)/nr
+    for sx in(-1,1):
+        a,b=sx*(HW-.03),sx*(HW+d); m.quad((sx*(HW+d),0,h[0]),(0,0,h[1]-h[0]),(0,h[2],0),WAINS,(-sx,0,0)); m.box((a,0,h[0]),(b,y0,h[1]),TIMB,skip='-y'); m.box((sx*(HW-.05),2.04,h[0]+.03),(b,h[2],h[1]-.03),TIMB)
+        for k in range(nc+1): z=h[0]-w*k; e=.022 if k in(0,nc//2,nc) else .011; m.box((a,y0,z+e),(b,2.04,z-e),TIMBV,skip='-y,+y')
+        for k in range(1,nr): y=y0+hh*k; m.box((a,y-.011,h[0]),(b,y+.011,h[1]),TIMB)
+        for c in range(nc):
+            for r in range(nr):
+                own=sx>0 and c==5 and r==3
+                if not own and rng.random()<.22: continue
+                z=h[0]-w*(c+.5)+rng.normal(0,.018); y=y0+hh*r+.0112
+                for q in(-1,1):
+                    x=sx*(HW+.07+abs(rng.normal(0,.012))); zz=z+q*.052; mt=SHOER if own else SHOE; sk='-y,'+('+x' if sx>0 else '-x')
+                    m.box((x,y,zz-.038),(x+sx*.13,y+.050,zz+.038),mt,skip=sk); m.box((x+sx*.13,y,zz-.036),(x+sx*.23,y+.085,zz+.036),mt,skip=sk)
 def corner(m):
     """右へ折れる角。z=0 から入り x=2.5 へ抜ける。灯は角の中央"""
     m.quad((-HW,0,0),(2*HW,0,0),(0,0,-3.8),FLOOR,(0,1,0)); m.quad((HW,0,-1.2),(1.2,0,0),(0,0,-2.6),FLOOR,(0,1,0))
@@ -174,6 +189,7 @@ def classroom(m):
 DX=(-1.95,-2.62,-4.40,-5.07,-5.74); DZ=(-3.55,-4.65,-5.75,-6.85)
 def mod(name):
     m=M()
+    if name=='S': lockers(m)
     if name=='K': corner(m)
     if name=='R': classroom(m)
     if name=='A': shell(m); lamp(m)
@@ -220,7 +236,7 @@ def mod(name):
         for x,z,a in((-.8,-1.35,.5),(.7,-3.6,-.6),(.25,-1.2,.25)): m.box((x-.10,CE-.45,z-.006),(x+.10,CE+.02,z+.006),CEIL)
         lamp(m,top=3.22)
     return m
-MODS=['A','A2','B','C','D','E','H','K','R']
+MODS=['A','A2','B','C','D','E','H','K','R','S']
 def finish(m,S=768,pad=2):
     """三角形化とライトマップUVのパッキング"""
     a=sum(max(p[4],.02)*max(p[5],.02) for p in m.p); dens=np.sqrt(S*S*.80/a)
