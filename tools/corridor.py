@@ -123,6 +123,7 @@ def zwall(m,z,x0,x1,n,rail=True):
     """廊下を横切る向きの漆喰壁。n=±1 は法線の向き"""
     w=x1-x0; m.quad((x0,0,z),(w,0,0),(0,.95,0),WAINS,(0,0,n)); m.quad((x0,.95,z),(w,0,0),(0,CE-.95,0),WALL,(0,0,n))
     for y0,y1,d in((0,.10,.022),(.93,.985,.03),(2.20,2.265,.022)): m.box((x0,y0,z),(x1,y1,z+n*d),TIMB,skip='-z' if n>0 else '+z')
+MW=.62
 def corner(m):
     """右へ折れる角。z=0 から入り x=2.5 へ抜ける。灯は角の中央"""
     m.quad((-HW,0,0),(2*HW,0,0),(0,0,-3.8),FLOOR,(0,1,0)); m.quad((HW,0,-1.2),(1.2,0,0),(0,0,-2.6),FLOOR,(0,1,0))
@@ -130,16 +131,15 @@ def corner(m):
     for sx,b in((-1,-3.8),(1,-1.2)):
         lwall(m,sx,[(Z0,b,0,.95,WAINS),(Z0,b,.95,CE,WALL)]); strip(m,sx,Z0,b,0,.10,.022); strip(m,sx,Z0,b,.93,.985,.03); strip(m,sx,Z0,b,2.20,2.265,.022)
         m.box((sx*(HW+.02),0,0),(sx*(HW-.045),CE,Z0),TIMBV)
-    zwall(m,-3.8,-HW,2.43,1); zwall(m,-1.2,HW,2.43,-1)
+    zwall(m,-3.8,-HW,-MW,1); zwall(m,-3.8,MW,2.43,1); m.quad((-MW,2.12,-3.8),(2*MW,0,0),(0,CE-2.12,0),WALL,(0,0,1)); m.box((-MW,2.20,-3.8),(MW,2.265,-3.778),TIMB,skip='-z'); m.quad((-MW,0,-3.8),(2*MW,0,0),(0,.14,0),WAINS,(0,0,1)); zwall(m,-1.2,HW,2.43,-1)
     m.box((-HW,2.60,0),(HW,CE,Z0),TIMB,skip='+y'); m.box((2.43,2.60,-1.2),(2.5,CE,-3.8),TIMB,skip='+y')
     for z0,z1 in((-1.18,-1.245),(-3.755,-3.82)): m.box((2.43,0,z0),(2.5,CE,z1),TIMBV)
     m.box((HW-.045,0,-1.155),(HW+.05,CE,-1.245),TIMBV); m.box((-HW,0,-3.755),(-HW+.045,CE,-3.8),TIMBV)
     for x in(-.87,-.43,0,.43,.87): m.box((x-.013,CE-.028,Z0),(x+.013,CE,-3.8),TIMB,skip='+y')
-    lamp(m); m.box((-.95,1.12,-3.775),(1.45,1.98,-3.8),TIMB); m.quad((-.91,1.16,-3.774),(2.32,0,0),(0,.78,0),CORK,(0,0,1)); rng=np.random.default_rng(9)
-    for k in range(9):
-        if k in(2,6): continue
-        x,y=-.72+(k%5)*.47+rng.normal(0,.02),1.75-(k//5)*.38+rng.normal(0,.012); w,h=.23,.32; P=np.array([[[x-w/2,y-h/2,0],[x+w/2,y-h/2,0]],[[x-w/2,y+h/2,0],[x+w/2,y+h/2,0]]])+[0,0,-3.771+.001*k]; j=k%5
-        m.grid(P,np.broadcast_to((0,0,1.),P.shape),np.array([[[j+.02,0],[j+.98,0]],[[j+.02,1],[j+.98,1]]],float),PAPER,w,h)
+    # 突き当たりの大鏡。鏡の面は実行時に抜いて、向こう側に反転した廊下を描く
+    lamp(m); m.quad((-MW,.14,-3.77),(2*MW,0,0),(0,1.98,0),MIRROR,(0,0,1))
+    for x0,x1 in((-MW-.07,-MW),(MW,MW+.07)): m.box((x0,.07,-3.80),(x1,2.19,-3.735),TIMBV)
+    for y0,y1 in((.07,.14),(2.12,2.19)): m.box((-MW,y0,-3.80),(MW,y1,-3.735),TIMB)
 RD=((-1.6,-2.9,2.0),(-7.2,-8.5,2.0)); RX=6.6
 def classroom(m):
     """10mぶん(2スロット)。廊下は中央で板に塞がれ、左の教室を通って抜ける"""

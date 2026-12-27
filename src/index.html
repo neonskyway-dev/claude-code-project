@@ -33,6 +33,7 @@ select{font:inherit;color:#e9e6da;background:#14201a;border:1px solid #e9e6da55;
 .acts{display:flex;gap:30px;margin:10px 0 -28px;padding:8px 0 20px;align-items:baseline;position:sticky;bottom:-28px;background:#1b2821}.panel button.sub{color:#c9cdbd}
 kbd,.keys,.note,.panel label,.panel .pc,output,select,#hint,#end small{font-family:tx,"Yu Mincho","Hiragino Mincho ProN",serif}
 kbd{font-size:.84em;line-height:1.5;display:inline-block;min-width:2em;text-align:center;padding:1px 10px 2px;border:1px solid #eee3cdaa;border-bottom-width:3px;border-radius:6px;background:#0b0706b0;color:var(--ink)}
+#song{position:fixed;left:50%;transform:translateX(-50%);top:7vh;display:flex;gap:.16em;align-items:center;white-space:nowrap;font-size:min(clamp(24px,5.6vh,46px),6.6vw);opacity:0;transition:opacity .7s;pointer-events:none;text-shadow:0 0 14px #000,0 0 4px #000}#song.on{opacity:1}#song i{font-style:normal;color:#d9c9ad}#song i.nw{color:#e0392c}#song b{width:.24em;height:.24em;margin:0 .3em;border-radius:50%;background:#d9c9ad40}
 #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:8vh;white-space:nowrap;padding:9px 20px 11px;border-radius:8px;background:#0b0706a6;display:flex;gap:12px;justify-content:center;align-items:center;font-size:23px;color:var(--ink);opacity:0;transition:opacity .45s;pointer-events:none;text-shadow:0 0 12px #000,0 0 3px #000}
 #end{background:#0b0706;display:grid;place-items:center;text-align:center}#end h1{font-size:clamp(46px,12vh,130px);opacity:0;transition:opacity 3.2s}#end p{white-space:pre-line;line-height:1.9;opacity:0;transition:opacity 2.6s;color:var(--dim);font-size:20px;margin:34px 0 0;padding-bottom:26px;background:var(--yarn) 50% 100%/120px 10px repeat-x}#end .on{opacity:1}#end small{display:block;margin-top:26px;font-size:16px;color:var(--dim);opacity:0;transition:opacity 1.2s 1.6s}#end p.on+small{opacity:.9}
 #load{background:#0b0706;display:grid;place-items:center;color:var(--dim)}#bar{width:240px;height:10px;margin-top:14px}#bar i{display:block;height:10px;width:0;background:var(--yarn) 0 0/120px 10px repeat-x;transition:width .2s}
@@ -44,7 +45,7 @@ kbd{font-size:.84em;line-height:1.5;display:inline-block;min-width:2em;text-alig
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="hint"></div><button id="tp" class="sub">休む</button><button id="tb">振り返る</button>
+<div id="song"></div><div id="hint"></div><button id="tp" class="sub">休む</button><button id="tb">振り返る</button>
 <div id="title" class="full off"><div class="row"><h1>振り<span>返</span>るな</h1><div class="side"><button id="start">歩きはじめる</button><button id="opt" class="sub">設定</button><div class="keys" id="ctl"><b><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></b>歩く<b><kbd>マウス</kbd></b>見る<b><kbd>Space</kbd></b>振り返る / 前へ向き直る<b><kbd>Shift</kbd></b>速く歩く<b><kbd>ESC</kbd></b>休む</div><p class="note">廊下の先へ進んでください。5分ほどで終わります。<br>ヘッドホン推奨。<br>急に驚かせる演出と、光の点滅があります。</p></div></div></div>
 <div id="pause" class="full off"><div class="panel"><h2 id="ph">休んでいる</h2><div id="prog"><i></i></div><p class="pc" id="pc">W 歩く、Space 振り返る、Shift 速く歩く。行き止まりに着いたら、うしろを見る。</p>
 <label>視点の感度<input type="range" id="sens" min="0.2" max="3" step="0.05"><output></output></label>
