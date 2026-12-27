@@ -20,5 +20,6 @@ export function guide(id,mode=''){const h=$('hint');if(id===now)return;now=id;if
   let [k,t]=G_[id];if(mode==='touch')k=TOUCH[id]||'';if(mode==='drag'&&id==='look')k='ドラッグ';h.innerHTML=(k?`<kbd>${k}</kbd>`:'')+`<span>${t}</span>`;h.style.opacity=1}
 const KJ='零一二三四五六七八九十';
 export const kanji=n=>n<=10?KJ[n]:n<20?'十'+KJ[n-10]:n<100?KJ[n/10|0]+'十'+(n%10?KJ[n%10]:''):'数えきれないほど';
-export const endLine=n=>n===0?'あなたは一度も振り返らなかった。だから、ここまで近づけた。':`あなたは${n>=100?'':''}${kanji(n)}${n>=100?'':'度'}、振り返った。`;
+export const endLine=(n,c,t)=>line1(n)+(t?'\n'+(c===0?'あなたは、一度も見つからなかった。':`あの人は、${kanji(c)}度あなたを見つけた。`):'');
+const line1=n=>n===0?'あなたは一度も振り返らなかった。だから、ここまで近づけた。':`あなたは${n>=100?'':''}${kanji(n)}${n>=100?'':'度'}、振り返った。`;
 export {$};

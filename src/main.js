@@ -24,7 +24,7 @@ import {$,S,save,show,bindSettings} from './ui.js';
   cv.addEventListener('pointermove',e=>{const p=tp[e.pointerId];if(!p)return;if(p.l)G.joy=[Math.max(-1,Math.min(1,(e.clientX-p.x)/46)),Math.max(-1,Math.min(1,(e.clientY-p.y)/46))];else look(e.clientX-p.lx,e.clientY-p.ly,2.5);p.lx=e.clientX;p.ly=e.clientY});
   for(const n of ['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(tp[e.pointerId]?.l)G.joy=[0,0];delete tp[e.pointerId]});
   // ---- 画面
-  function pause(p){G.paused=p;$('ph').textContent='休んでいる';$('quit').style.display='';$('resume').textContent='続ける';$('prog').style.display='';$('prog').style.setProperty('--p',G.state==='finale'?.96:Math.min(.95,G.maxD/245));show('pause',p);au.pause(p);if(p)document.exitPointerLock?.();else lock()}
+  function pause(p){G.paused=p;$('ph').textContent='休んでいる';$('quit').style.display='';$('resume').textContent='続ける';$('prog').style.display='';$('prog').style.setProperty('--p',G.state==='finale'?.96:Math.min(.95,G.maxD/265));show('pause',p);au.pause(p);if(p)document.exitPointerLock?.();else lock()}
   $('resume').onclick=()=>{if(G.state==='title'){show('pause',false);return}pause(false)};
   $('quit').onclick=()=>{show('pause',false);G.paused=false;au.pause(false);document.exitPointerLock?.();G.toTitle()};
   $('opt').onclick=()=>{$('ph').textContent='設定';$('quit').style.display=$('prog').style.display='none';$('resume').textContent='閉じる';show('pause',true)};

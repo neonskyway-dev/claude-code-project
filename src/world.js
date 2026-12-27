@@ -3,9 +3,9 @@ import {T,LN} from './gfx.js';import {LIB} from './shaders.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export const L=5,HW=1.3;
 // 元の道のりに差し込んだ区間 [元の位置, 長さ]。N=元の距離→実際の距離、O=その逆。空の色や出来事の表は元の距離で書いてある
-const INS=[[48,10],[126,15],[178,10]];
+const INS=[[48,10],[126,15],[178,30]];
 export const N=o=>o+INS.reduce((a,[p,l])=>a+(p<=o?l:0),0),O=d=>{let a=0;for(const [p,l] of INS){if(d<p+a)return d-a;if(d<p+a+l)return p;a+=l}return d-a};
-const wob=z=>.055*Math.sin(z*1.31)+.030*Math.sin(z*3.7+1)+.012*Math.sin(z*9.1);
+export const wob=z=>.055*Math.sin(z*1.31)+.030*Math.sin(z*3.7+1)+.012*Math.sin(z*9.1);
 export const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const col=(g,c=[1,1,1])=>{const n=g.attributes.position.count,a=new Uint8Array(n*4);for(let i=0;i<n;i++){a[i*4]=c[0]*255;a[i*4+1]=c[1]*255;a[i*4+2]=c[2]*255;a[i*4+3]=255}g.setAttribute('color',new T.BufferAttribute(a,4,true));return g};
@@ -16,9 +16,19 @@ const LAMP=[1.0,.74,.42];
 const SKY=[[0,.52,.175,.052],[32,.42,.100,.036],[56,.27,.065,.055],[78,.085,.060,.105],[98,.060,.092,.160],[150,.045,.070,.130],[176,.10,.032,.045],[192,.34,.022,.012],[240,.28,.014,.009]];
 const SLOPE=[[0,.42],[55,.34],[72,.40],[90,.95],[160,1.0],[185,.5]];
 const lerpT=(T,x)=>{let i=0;while(i<T.length-1&&x>T[i+1][0])i++;const a=T[i],b=T[Math.min(i+1,T.length-1)],k=b===a?0:clamp((x-a[0])/(b[0]-a[0]));return a.slice(1).map((v,j)=>v+(b[j+1]-v)*k)};
+// 毛糸の束。1本ずつ点列を書き換えて動かす
+export class Strands{
+  constructor(n,sg,r){this.n=n;this.sg=sg;this.r=r;const N=n*(sg+1)*4,g=this.geo=new T.BufferGeometry(),ix=[];g.setAttribute('position',new T.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(N*2),2));col(g,[1,1,1]);
+    for(let i=0;i<n;i++)for(let k=0;k<sg;k++)for(let q=0;q<4;q++){const a=(i*(sg+1)+k)*4,b=a+4,c=(q+1)%4;ix.push(a+q,b+q,a+c,a+c,b+q,b+c)}g.setIndex(ix)}
+  // f(t)=[x,y,z]。u は糸とだいたい直交する軸
+  put(i,f,u=[0,0,1]){const {sg,r,geo}=this,P=geo.attributes.position,N=geo.attributes.normal,p=[];for(let k=0;k<=sg;k++)p.push(f(k/sg));let o=i*(sg+1)*4;
+    for(let k=0;k<=sg;k++){const a=p[Math.max(0,k-1)],b=p[Math.min(sg,k+1)];let x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2];let m=Math.hypot(x,y,z)||1;x/=m;y/=m;z/=m;let vx=y*u[2]-z*u[1],vy=z*u[0]-x*u[2],vz=x*u[1]-y*u[0];m=Math.hypot(vx,vy,vz)||1;vx/=m;vy/=m;vz/=m;const wx=vy*z-vz*y,wy=vz*x-vx*z,wz=vx*y-vy*x,c=p[k];
+      for(const [e,h] of [[1,0],[0,1],[-1,0],[0,-1]]){const nx=vx*e+wx*h,ny=vy*e+wy*h,nz=vz*e+wz*h;N.setXYZ(o,nx,ny,nz);P.setXYZ(o++,c[0]+nx*r,c[1]+ny*r,c[2]+nz*r)}}
+    P.needsUpdate=N.needsUpdate=true}
+}
 export class World{
   constructor(g){this.g=g;this.A=g.A;this.seed=1;this.slots=new Map();this.capF=1e9;this.capB=-1;this.W=g.u.uW.value;this.items=[];this.flickT=0;this.mul=()=>1;this.skyDim=()=>1;this.soft=false;this.build()}
-  reset(seed){this.seed=seed;this.fig=null;this.clearZones();this.slots.clear();this.capF=1e9;this.capB=0;this.W.set(1,0,0,0);this.entity.g.visible=false;this.men.forEach(m=>m.g.visible=false);this.mora.forEach(m=>m.visible=false);this.prints.forEach(m=>m.visible=false);this.chairs.forEach(c=>c.g.visible=false);this.exts.forEach(c=>c.g.visible=false);this.sign.visible=false;this.shadow.visible=false;this.grip.g.visible=false;this.hands.visible=false;this.voidB=false;this.skyMul=1;this.dirty=true}
+  reset(seed){this.seed=seed;this.fig=null;this.clearZones();this.slots.clear();this.capF=1e9;this.capB=0;this.W.set(1,0,0,0);this.entity.g.visible=false;this.men.forEach(m=>m.g.visible=false);this.mora.forEach(m=>m.visible=false);this.prints.forEach(m=>m.visible=false);this.chairs.forEach(c=>c.g.visible=false);this.exts.forEach(c=>c.g.visible=false);this.sign.visible=false;this.shadow.visible=false;this.grip.g.visible=false;this.hands.visible=false;this.web.visible=this.tie.visible=false;this.voidB=false;this.skyMul=1;this.dirty=true}
   /* ---------- スロット ---------- */
   gen(i){const r=rng(this.seed*7919+i*104729);r();const d=O(i*L),act=d<45?0:d<92?1:d<150?2:3;let mod='A';const q=r();
     if(i>1){if(act===0)mod=q<.18?'A2':q<.34?'B':q<.5?'C':q<.6?'D':'A';else if(act===1)mod=q<.16?'A2':q<.33?'B':q<.5?'C':q<.63?'D':q<.76?'E':q<.84?'H':'A';else mod=q<.12?'A2':q<.3?'B':q<.48?'C':q<.58?'D':q<.76?'E':q<.86?'H':'A'}
@@ -30,6 +40,12 @@ export class World{
   clearZones(k){const b=this.bend,r=this.room;this.keep??=new Set();const rm=(a,m)=>{for(const i of a){this.keep.delete(i);this.slots.delete(i)}if(m)m.visible=false};
     if(b&&(k==null||b.k<k)){rm([b.k],this.yB);this.bend=null;this.leg=0}if(r&&(k==null||r.k+1<k)){rm([r.k,r.k+1],this.yR);this.room=null}this.dirty=true}
   drop(i){if(!this.keep.has(i))this.slots.delete(i)}
+  /* ---------- 張り巡らされた毛糸。z0から奥へ。最後の数本は、奥に立つものの手元へ集まる ---------- */
+  makeWeb(z0,zE){const r=rng(404),T_=this.th=[],n=this.webS.n,m=14;for(let j=0;j<n;j++){if(j<n-m){const u=j/(n-m),z=z0-9.6*Math.pow(u,.72)-r()*.3,f=r()<.16,s=r()<.5?-1:1;T_.push({A:f?[(r()-.5)*2,2.74,z]:[-1.27*s,.35+r()*2.15,z+(r()-.5)*.7],B:[1.27*s,.25+r()*2.2,z+(r()-.5)*.7],sag:.03+r()*.16,at:1.35+r()*1.1,k:0})}
+      else{const s=j%2?1:-1,h=.45+r()*1.9;T_.push({A:[s*.16,1.12+(r()-.5)*.1,zE+.12],B:[s*1.27,h,z0-6.2-r()*4.2],sag:.05+r()*.12,at:-1e9,k:0,far:1})}}
+    T_.forEach((t,j)=>{t.len=Math.hypot(t.B[0]-t.A[0],t.B[1]-t.A[1],t.B[2]-t.A[2]);t.ph=r()*6;this.strand(j)});this.web.visible=true}
+  strand(j){const t=this.th[j],{A,B}=t,k=t.k,e=1-Math.pow(1-Math.min(1,k/.75),2.4),sw=k>0?Math.sin(k*7+t.ph)*.10*Math.exp(-k*1.6):0,sx=Math.sign(B[0])||1;
+    this.webS.put(j,q=>{const s=t.sag*4*q*(1-q),x=A[0]+(B[0]-A[0])*q,y=A[1]+(B[1]-A[1])*q-s,z=A[2]+(B[2]-A[2])*q;if(!k)return[x,y,z];const d=(1-q)*t.len,hy=B[1]-d,fl=Math.max(0,.012-hy);return[x+(B[0]-sx*(.012+fl*.34)+sw*(1-q)-x)*e,Math.max(.012,y+(hy-y)*e),z+(B[2]+(t.far?0:Math.sin(fl*5+t.ph)*.10)-z)*e]},t.far?[1,0,0]:[0,0,1])}
   yarn(key,k,pts){const z=-k*L,c=new T.CatmullRomCurve3(pts.map(([x,q],n)=>new T.Vector3(x+(n===0?wob(z):0),.008,z+q))),g=new T.TubeGeometry(c,pts.length*14,.0105,6);col(g,[1,1,1]);this[key]?.geometry.dispose();if(this[key])this[key].geometry=g;else{this[key]=this.g.mesh(g,this.g.mat({rough:.9,tint:[.70,.024,.026]}),false);this.g.scene.add(this[key])}this[key].visible=true}
   placeBend(k){if(this.bend)this.clearZones(this.bend.k+1);this.set(k-1,{lineE:0});this.set(k,{mod:'K',line:9,lineE:9,lamp:{on:.8,fl:false}});this.set(k+1,{mod:'A',line:0,lamp:{on:.55,fl:false}});this.keep.add(k);this.bend={k};this.leg=0;
     this.yarn('yB',k,[[0,.0],[.03,-.9],[.02,-1.6],[.25,-2.2],[.80,-2.52],[1.5,-2.44],[2.5,-2.5+wob(-(k+1)*L)]])}
@@ -62,6 +78,7 @@ export class World{
     this.blob=(w,h,op)=>{const m=g.mat({decal:true,map:blob,tint:[0,0,0],rough:1,op}),me=g.mesh(plane(w,h),m,false);me.rotation.x=-Math.PI/2;me.position.y=.004;me.renderOrder=1;return me};
     const prop=(geo,tex,rough,w,h,o={})=>{const m=g.mat({map:tex||undefined,rough,...o}),G=new T.Group(),me=g.mesh(geo,m);G.add(me,this.blob(w,h,.8));G.visible=false;sc.add(G);return{g:G,mats:[m],x:0,z:0,ry:0,y:0}};
     const cb=(a,b,c,d,e,f,k=1)=>box(a,b,c,d,e,f,[k,k,k].map(v=>Math.min(1,v*.95))).toNonIndexed(),cg=[cb(-.19,.40,-.18,.19,.422,.20),cb(-.18,.355,-.17,.18,.40,-.15,.8),cb(-.18,.355,.16,.18,.40,.18,.8),cb(-.18,.67,-.196,.18,.76,-.180),cb(-.18,.52,-.194,.18,.57,-.178),cb(-.16,.16,-.012,.16,.185,.012,.8)];for(const x of [-.175,.175]){cg.push(cb(x-.016,0,-.20,x+.016,.79,-.168),cb(x-.016,0,.155,x+.016,.40,.187),cb(x-.012,.15,-.17,x+.012,.18,.16,.8),cb(x-.012,.36,-.17,x+.012,.40,.16,.8))}
+    {const ym=()=>g.mat({rough:.9,tint:[.70,.024,.026]});this.webS=new Strands(86,16,.0062);this.web=g.mesh(this.webS.geo,ym());this.tieS=new Strands(1,56,.0095);this.tie=g.mesh(this.tieS.geo,ym(),false);this.web.visible=this.tie.visible=false;g.scene.add(this.web,this.tie)}
     const chairG=mergeGeometries(cg);this.chairs=Array.from({length:9},()=>prop(chairG,null,.45,.8,.8,{layer:5,sc:1.3}));this.exts=Array.from({length:12},()=>prop('daruma',A.tex.daruma,.34,.5,.5));
     // 存在
     const E=this.entity={g:new T.Group(),mats:[],x:0,z:0,ry:Math.PI,y:0,fingers:0};const cloth=g.mat({layer:7,sc:2.6,rough:.80,tint:[.34,.28,.30]}),skin=g.mat({skin:true,rough:.35}),f0=g.mat({map:A.tex.face0,rough:.34}),f1=g.mat({map:A.tex.face1,rough:.34});E.mats=[cloth,skin,f0,f1];

@@ -1,5 +1,5 @@
 // 進行の中枢。LookTracker(振り返り検知)と、振り返りに応答する世界の演出。
-import {T} from './gfx.js';import {L,N,O,rng} from './world.js';import {$,S,save,endLine,guide} from './ui.js';
+import {T} from './gfx.js';import {L,N,O,rng,wob} from './world.js';import {$,S,save,endLine,guide} from './ui.js';
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),R=Math.random,DEG=Math.PI/180;
 const wrap=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI};
 
@@ -18,7 +18,7 @@ export class LookTracker{
     }else{this.backT+=dt;this.maxAng=Math.max(this.maxAng,a);if(a<50){this.state='front';this.staged=false;this.log.push({t:this.backT,snap:this.snap,ang:this.maxAng});ev.push('front')}}
     return ev}
 }
-const GATE1=21,GATE2=47,Dn=[0,4,18,33,59,77,96,113,152,165,1e9];     // 各「音」が解禁される距離(m)
+const GATE1=21,GATE2=51,Dn=[0,4,18,33,59,77,96,113,152,165,1e9];     // 各「音」が解禁される距離(m)
 export class Game{
   constructor(g,w,au){this.N=N;Object.assign(this,{g,w,au,keys:{},joy:[0,0],state:'boot',paused:false,look_:new LookTracker(),timers:[],tweens:[],dark:1,dieB:1e9,onUI:{}});this.p={x:0,z:-2,vx:0,vz:0,yaw:0,pitch:0,h:1.62,bob:0,ph:0,dist:0};this.sm={yaw:0,pitch:0};w.mul=(i,s)=>this.lampMul(i,s);w.skyDim=i=>{const d=-(i*L+2.5)-this.p.z,k=this.dark<.05?(this.finale||this.scareLit?0:.10):.25+.75*Math.min(1,this.dark);return (d>this.dieB||d<-this.dieF?.05:1)*k*(this.over!=null&&i>this.overB&&i<=this.overI?.5+.5*this.over:1)}}
   look(dx,dy){if(this.lookLock)return;this.lookAcc=(this.lookAcc||0)+Math.abs(dx);this.p.yaw+=dx;this.p.pitch=clamp(this.p.pitch+dy,-1.25,1.25)}
@@ -71,10 +71,19 @@ export class Game{
     const b=w.bend;if(b&&b.k>20&&w.leg===0&&!this.slip&&this.dist>b.k*L-6.5&&lk.state==='front'&&!w.entity.g.visible){this.slip={t:0};w.fingers(9);w.turn(0);Object.assign(w.entity,{x:.35,z:-b.k*L-2.55,ry:-Math.PI/2,y:0});w.entity.g.visible=true;au.play('sheet',{pos:[1,1,w.entity.z],g:.5,lp:1500});au.play('bone2',{pos:[1,1,w.entity.z],g:.8,delay:.5,rate:.8})}
     if(this.slip&&this.slip.t<9){const s=this.slip;s.t+=dt;const e=w.entity;if(e.g.visible&&s.t>.35)e.x+=dt*1.75;if(e.x>5||s.t>4){s.t=9;this.hideE()}}
     return zn}
+  /* ---- 二つ目の角の先。紅い廊下に毛糸が張り巡らされ、奥に立つものの手へ集まっている。糸は、近づくと切れて落ちる ---- */
+  redEnd(){this.w.web.visible=false;if(this.red)this.red.on=0}
+  redStep(dt){const {w,au,p}=this,d=this.dist,lk=this.look_;let r=this.red;
+    if(!r&&this.gate===2&&w.bend&&w.bend.k===41&&d>200&&d<213){r=this.red={on:1,e:0,n:0};w.makeWeb(-215.2,-232.4);if(!au.b?.pluck&&au.c){const sr=au.c.sampleRate,b=au.c.createBuffer(1,sr*1.6|0,sr),x=b.getChannelData(0),P=sr/147|0;for(let i=0;i<x.length;i++)x[i]=i<P?R()*2-1:.4975*(x[i-P]+x[i-P-1||0]);let mx=0;for(const v of x)mx=Math.max(mx,Math.abs(v));for(let i=0;i<x.length;i++)x[i]*=.8/mx*(1-i/x.length);au.b.pluck=b}}
+    if(!r||!r.on)return;if(d>240){this.redEnd();return}
+    for(let i=42;i<48;i++)if(!w.get(i).web)w.set(i,{web:1,mod:'A',decay:1,sky:[.40,.032,.020],lamp:{c:[1,.42,.24],on:i===46?1.25:i===45?.05:.16,fl:false,...(i===46?{c:[1,.70,.46]}:{})}});
+    if(!r.e&&d>203.5&&lk.state==='front'&&!w.entity.g.visible&&(!this.slip||this.slip.t>=9)){r.e=1;this.being(1,{front:true,f:9});Object.assign(w.entity,{x:0,z:-232.4});this.frontE=46}
+    if(r.e===1&&this.frontE==null){r.e=2;w.th.forEach(t=>{if(!t.k)t.k=.0001});if(lk.state==='front')for(let k=0;k<5;k++)au.play('pluck',{pos:[(R()-.5)*2,1.4,p.z-1-k],g:.9,rate:.5+k*.06,delay:k*.05,wet:1.2})}
+    w.th.forEach((t,j)=>{if(!t.k){if(p.z-Math.max(t.A[2],t.B[2])<t.at){t.k=.0001;if(r.n++%2===0)au.play('pluck',{pos:[t.B[0],t.B[1],t.B[2]],g:.6,rate:[1,1.122,1.335,1.498,1.682][r.n*3%5]*(1-Math.min(.45,r.n*.006)),wet:.8})}}else if(t.k<4){t.k+=dt;w.strand(j)}})}
   /* いま出すべき案内を1つだけ選ぶ */
   guideId(dt){const p=this.p,lk=this.look_,F=this.finale,d=this.dist;if(this.needClick)return 'click';
     this.idleT=Math.hypot(p.vx,p.vz)>.3?0:(this.idleT||0)+dt;this.awayT=Math.abs(wrap(p.yaw-(this.path||0)))>(this.inZone?1.75:1)?(this.awayT||0)+dt:0;
-    if(this.state==='finale'){if(!F||F.ph==='dark'||F.ph==='reach')return '';if(F.ph!=='walk')return F.k===0&&F.ph!=='ret'?'freeze':'';return this.awayT>2?'front':this.idleT>2?'walk':''}
+    if(this.state==='finale'){if(!F||F.ph==='dark'||F.ph==='reach')return '';if(F.ph!=='walk')return (F.k===0||F.caught)&&(F.ph==='stop'||F.ph==='turn'||F.ph==='look')?'freeze':'';return this.awayT>2?'front':this.idleT>2?'walk':''}
     if(this.state!=='play'||this.lookLock||this.moveLock||this.handsOn||this.dark<.5||this.black_<.9)return '';
     if(this.inZone){if(this.inZone==='room'&&p.x>-1&&d>28*L+2.6&&d<28*L+5&&this.idleT>.8)return 'room';return this.awayT>3?'front':this.idleT>4?'walk':''}
     const sealed=this.scene&&(this.scene.beat===6||this.scene.beat===10);
@@ -96,7 +105,7 @@ export class Game{
   clear(){this.timers=[];this.tweens=[];Object.assign(this,{dark:1,dieB:1e9,dieF:1e9,dim:null,burst:null,over:null,lookLock:false,moveLock:false,finale:null,scene:null,canLeave:false,roll:null,winF:null,roomM:null,daru:null,spin:null,idleT:0,awayT:0,torchOn:1,torchF:1,shake:0,black_:1,extraPitch:0,silence:0,handsOn:false,scareLit:0});const p=this.g.p;p.smear.value=0;p.red.value=0;p.glare.value.z=0;p.vig.value=.50;p.desat.value=.10;p.ca.value=.012;this.w.hands.visible=false;this.g.u.uTC.value.set(0,0,0)}
   /* ================= 開始 ================= */
   start(){
-    this.onUI.title(false);document.body.style.cursor='none';S.runs++;save();this.clear();this.au.uncut();this.state='play';this.w.reset(S.runs*31+(R()*1e4|0));this.w.capB=-14;this.w.capF=GATE1;this.w.placeBend(10);this.path=0;this.inZone=null;this.slip=null;this.inDesk();this.deskD=0;
+    this.onUI.title(false);document.body.style.cursor='none';S.runs++;save();this.clear();this.au.uncut();this.state='play';this.w.reset(S.runs*31+(R()*1e4|0));this.w.capB=-14;this.w.capF=GATE1;this.w.placeBend(10);this.path=0;this.inZone=null;this.slip=null;this.red=null;this.inDesk();this.deskD=0;
     Object.assign(this.p,{x:0,z:-1.2,vx:0,vz:0,yaw:0,pitch:0,h:1.62,ph:0});this.sm.yaw=this.sm.pitch=0;this.maxD=1.2;this.look_.reset();this.beat=0;this.gate=1;this.gateT=0;this.hold=0;this.sinceLook=9;this.lastLookD=-9;this.cues=this.makeCues();this.chairSeen=false;this.mimic=[];this.still=9;this.longDone=0;this.silence=0;
     const r=rng(S.runs*17+3);this.fill=['clean','dado','prints','exts','dead','stripe','tiny','chairs'].sort(()=>r()-.5);this.black_=0;this.dark=0;this.after(.7,()=>{this.dark=1;this.au.play('click',{g:.8});this.tween(1.2,t=>this.black_=t)});this.lookAcc=0;this.ran=false;this.ign=0;this.invited=0;this.invD=-1;
   }
@@ -198,29 +207,41 @@ export class Game{
     [154,()=>{if(this.look_.state!=='front')return 1;au.cut();this.dark=0;this.after(.9,()=>au.uncut(.3));for(let k=0;k<15;k++)this.after(1.2+k*.135,()=>au.play('bare'+k%3,{pos:[(k%2-.5)*.4,.1,this.p.z+15-k*.93],g:1.5,wet:.9}));this.after(3.5,()=>{this.after(.6,()=>{au.play('breath',{pos:[.25,1.62,this.p.z+.45],g:1.1,wet:.1,ref:.6})});this.after(2.3,()=>{this.dark=1;au.play('click',{g:.8});if(this.daru)w.exts.forEach((e,n)=>{const s=n%2?1:-1,q=n>>1;Object.assign(e,{x:s*(.58+(q%2)*.40),z:this.p.z-3.6-q*.42,on:1});e.ry=Math.atan2(this.p.x-e.x,this.p.z-e.z)});for(let k=0;k<26;k++)this.print(k,k%2?1:-1,1+R()*.9,this.p.z-1.6-R()*9,(R()-.5)*1.4);const c=this.slot();for(let j=1;j<4;j++)w.set(c+j,{mod:'A',lamp:{on:.8,fl:false}})})})}],
     [166,()=>{this.shT=0;w.shadow.visible=true}],
     [178,()=>{for(let i=this.slot()+1;i<GATE2;i++)w.set(i,{decay:1,lamp:{c:[1,.42,.24],on:.62-.02*(i%3),fl:i%4===1}})}],
-    [179,()=>{this.black(.35,()=>{this.winF={from:this.slot(),to:44}},1)}]];
+    [179,()=>{this.black(.35,()=>{this.winF={from:this.slot(),to:48}},1)}]];
     return c.map(([d,f])=>({d:N(d),f}))}
   /* ================= 終幕: 役割の反転 ================= */
   beginFinale(delay=0){if(this.finale)return;const w=this.w,au=this.au;this.after(delay,()=>{
-      if(this.finale)return;const F=this.finale={ph:'dark',k:0,t:0};this.state='finale';au.t.cic=0;this.scene=null;this.dark=0;this.torchOn=0;au.cut();this.moveLock=true;this.g.u.uTC.value.set(0,0,0);
+      if(this.finale)return;const F=this.finale={ph:'dark',k:0,t:0,caught:0,un:0};this.redEnd();this.state='finale';au.t.cic=0;this.scene=null;this.dark=0;this.torchOn=0;au.cut();this.moveLock=true;this.g.u.uTC.value.set(0,0,0);
       this.after(1.2,()=>{w.prints.forEach(m=>m.visible=false);w.mora.forEach(m=>m.visible=false);w.sign.visible=false;w.shadow.visible=false;w.entity.g.visible=false;w.grip.g.visible=false;w.chairs.forEach(c=>c.g.visible=false);w.exts.forEach(c=>c.g.visible=false);this.roll=this.winF=this.roomM=this.daru=w.fig=null;w.W.set(1,0,0,0);w.clearZones();w.slots.clear();w.seed+=5;const c=this.slot();w.capF=1e9;w.capB=c;w.voidB=true;this.p.yaw=wrap(this.p.yaw)*.0;this.p.pitch=0;
         for(let i=c-1;i<c+90;i++){const r=rng(i+w.seed);w.set(i,{mod:['A','B','A','C','A2','A','D','E'][r()*8|0],decay:.55,pat:0,lamp:{c:[.95,.95,.72],on:r()<.22?.10:.42+.25*r(),fl:r()<.12}})}
         const logs=this.look_.log.slice(0,-1).filter(l=>l.t>.25),pick=[...logs].sort((a,b)=>b.t-a.t).slice(0,3);F.turns=logs.filter(l=>pick.includes(l)).map(l=>({hold:clamp(l.t,1.1,2.3),snap:l.snap}));F.n=this.look_.count;if(!F.turns.length&&F.n>0)F.turns=[{hold:1.3,snap:false}];F.thr=[9.5,6.2,3.6].slice(3-F.turns.length)});
       this.after(2.4,()=>{au.headOn();au.play('chant',{head:true,g:.62,rate:.80})});
       this.after(6.9,()=>{const m=this.man=w.men[0];w.men.forEach(x=>{x.head.rotation.y=0});Object.assign(m,{x:.06,z:this.p.z-14.5,ry:0,free:0});m.g.visible=true;F.ph='walk';this.p.h=2.10;au.uncut(1.5);Object.assign(au.t,{sil:0,cover:0,bed0:.55,bed1:.12,bed2:0,hum:.5,room:0,rate:.97});this.tween(2.6,t=>this.dark=t);this.black_=1;this.moveLock=false;this.dim=1})})}
-  finaleStep(dt){const F=this.finale,m=this.man,w=this.w,au=this.au;if(!F||!m||F.ph==='dark')return;const gap=this.p.z-m.z;F.t+=dt;let v=0;
-    const step=()=>{m.sd=(m.sd||0)+v*dt;if(m.sd>.72){m.sd=0;au.play('step'+(R()*8|0),{pos:[m.x,.1,m.z],g:.95,wet:1})}};
-    if(F.ph==='walk'){F.all=(F.all||0)+dt;v=gap>19?.35:.98;if(this.p.vz>-.8)v*=.22;if(F.all>50)v*=.4;if(F.k<F.turns.length&&gap<F.thr[F.k]&&F.t>1.2){F.ph='stop';F.t=0;this.moveLock=true;au.t.bed0=.1;au.t.hum=.15}
-      else if(F.k>=F.turns.length&&gap<1.62){F.ph='reach';F.t=0;this.reach()}}
-    else if(F.ph==='stop'){const u=F.turns[F.k];if(F.t>.75){F.ph='turn';F.t=0;F.d=u.snap?.26:.72;F.dir=F.k%2?-1:1}}
-    else if(F.ph==='turn'){m.ry=F.dir*Math.PI*ease(clamp(F.t/F.d));if(F.t>=F.d){F.ph='look';F.t=0;au.t.sil=1}}
-    else if(F.ph==='look'){m.head.rotation.x=.05*Math.sin(F.t*2);if(F.t>F.turns[F.k].hold){F.ph='ret';F.t=0;au.t.sil=0}}
-    else if(F.ph==='ret'){m.ry=F.dir*Math.PI*(1-ease(clamp(F.t/.6)));if(F.t>.6){m.ry=0;F.ph='walk';F.t=0;F.k++;const target=F.k<F.turns.length?F.thr[F.k]+1.5:2.9; // 今度はこちらが、空間ごと近づく
-        this.dark=0;au.play('mora'+Math.min(9,this.beat-1+0*F.k),{g:.0});this.after(.2,()=>{this.dark=1;m.z=this.p.z-Math.min(gap,target);this.moveLock=false});au.t.bed0=.55;au.t.hum=.5}}
-    else if(F.ph==='reach'){v=F.t<.8?.6:0;m.z=Math.max(m.z,this.p.z-1.62)}
+  // だるまさんがころんだ。今度は、こちらが鬼へ近づく側。振り返られた時に動いていると、灯を消して逃げられる
+  finaleStep(dt){const F=this.finale,m=this.man,w=this.w,au=this.au,p=this.p;if(!F||!m||F.ph==='dark')return;const gap=p.z-m.z;F.t+=dt;let v=0;const mv=Math.hypot(p.vx,p.vz),go=ph=>{F.ph=ph;F.t=0};
+    const step=()=>{m.sd=(m.sd||0)+v*dt;if(m.sd>.72){m.sd=0;au.play('step'+(R()*8|0),{pos:[m.x,.1,m.z],g:.95,wet:1})}},hush=()=>{au.t.bed0=.1;au.t.hum=.15},loud=()=>{au.t.bed0=.55;au.t.hum=.5;au.t.sil=0};
+    if(F.ph==='walk'){F.all=(F.all||0)+dt;v=gap>19?.35:.98;if(p.vz>-.8)v*=.22;if(F.all>70)v*=.4;const N_=F.turns.length;
+      if(N_>2&&F.k===2&&!F.faked&&gap<F.thr[2]+1.9&&F.t>1.2){F.faked=1;go('fake');hush()}
+      else if(F.k<N_&&gap<F.thr[F.k]&&F.t>1.2){go('stop');hush()}
+      else if(F.k>=N_&&gap<1.62){go('reach');this.reach()}}
+    else if(F.ph==='fake'){m.head.rotation.y=.5*Math.sin(clamp(F.t/1.3)*Math.PI);if(F.t>1.3){m.head.rotation.y=0;loud();go('walk')}}   // 止まるだけで、振り返らない
+    else if(F.ph==='stop'){const u=F.turns[F.k];if(F.t>(F.k?.85:1.5)){F.d=u.snap?.28:.72;F.dir=F.k%2?-1:1;go('turn')}}
+    else if(F.ph==='turn'){m.ry=F.dir*Math.PI*ease(clamp(F.t/F.d));if(F.t>=F.d){au.t.sil=1;go('look')}}
+    else if(F.ph==='look'){const h=F.turns[F.k].hold;m.head.rotation.x=.05*Math.sin(F.t*2);m.ry=F.dir*Math.PI+.17*Math.sin(F.t*2.6)*clamp(F.t);
+      if(F.t>.24&&mv>.32){F.caught++;au.t.sil=0;this.moveLock=true;this.shake=.55;au.play('glassp',{pos:[m.x,1.4,m.z],g:.9,rate:.7});au.play('inhale',{pos:[m.x,1.5,m.z],g:1.6,wet:.6});F.gap=gap;go('seen')}
+      else if(F.t>h){F.un++;loud();go('ret')}}
+    else if(F.ph==='seen'){m.ry=F.dir*Math.PI;if(F.t>1.05&&!F.off){F.off=1;this.dark=0;au.play('lampoff',{g:1.2});for(let k=0;k<9;k++)au.play('step'+(k%8),{pos:[0,.1,m.z-k*.9],g:1.1,delay:.12+k*.15,rate:1.2,wet:1})}
+      if(F.t>2.1){F.off=0;m.ry=0;m.z=p.z-Math.min(F.gap+4.2,13);this.dark=1;au.play('click',{g:.5,pos:[0,2.4,m.z]});this.moveLock=false;loud();F.k++;go('flee')}}
+    else if(F.ph==='flee'){v=2.5*clamp((2-F.t)/.8);if(F.t>2)go('walk')}
+    else if(F.ph==='ret'){m.ry=F.dir*Math.PI*(1-ease(clamp(F.t/.6)));if(F.t>.6){m.ry=0;F.k++;const target=F.k<F.turns.length?F.thr[F.k]+1.5:2.9; // 見つからなければ、灯が落ちる間に、空間ごと近づく
+        this.dark=0;au.play('lampoff',{g:.6,lp:2500});this.after(.22,()=>{this.dark=1;m.z=p.z-Math.min(p.z-m.z,target)});go('walk')}}
+    else if(F.ph==='reach'){v=F.t<.8?.6:0;m.z=Math.max(m.z,p.z-1.62)}
     m.z-=v*dt;w.walkMan(m,v,dt);step();
+    // たどってきた毛糸は、この人の足首から伸びている
+    {const ms=Math.floor(-m.z/L),z1=-ms*L;if(F.ms!==ms){const o=F.ms??ms+40;for(let i=Math.min(o,ms);i<=Math.max(o,ms);i++)w.set(i,{line:i<ms?0:9,lineE:i<ms?0:9});F.ms=ms}
+      const c=m.lg[0][1];c.updateWorldMatrix(true,false);const a=c.localToWorld(new T.Vector3(0,-.36,.02)),l=Math.max(.05,z1-a.z),d=Math.min(.45,l);w.tieS.put(0,q=>{const s=q*l,z=a.z+s,k=clamp(s/d);return[mix(a.x,wob(z),clamp(s/Math.min(1.1,l))),mix(a.y,.008,1-(1-k)*(1-k)),z]},[1,0,0]);w.tie.visible=m.g.visible}
     // 前の人の懐中電灯
-    const c=Math.cos(m.ry),s=Math.sin(m.ry),u=this.g.u,tx=.17,tz=-.46;u.uTP.value.set(m.x+tx*c+tz*s,1.10+m.top.position.y,m.z-tx*s+tz*c);u.uTD.value.set(-s,.0,-c);const facing=Math.cos(m.ry)<0;if(facing){const e=new T.Vector3(this.p.x,this.p.h-.15,this.p.z).sub(u.uTP.value).normalize();u.uTD.value.lerp(e,clamp(-c)).normalize()}else u.uTD.value.y=-.10+.03*Math.sin(m.ph);u.uTC.value.set(20,18,13.5);
+    const c=Math.cos(m.ry),s=Math.sin(m.ry),u=this.g.u,tx=.17,tz=-.46;u.uTP.value.set(m.x+tx*c+tz*s,1.10+m.top.position.y,m.z-tx*s+tz*c);u.uTD.value.set(-s,.0,-c);const facing=Math.cos(m.ry)<0;if(facing){const e=new T.Vector3(this.p.x,this.p.h-.15,this.p.z).sub(u.uTP.value).normalize();u.uTD.value.lerp(e,clamp(-c)).normalize()}else u.uTD.value.y=-.10+.03*Math.sin(m.ph);{const q=F.ph==='seen'?(F.t>1.05?0:F.t>.55?(R()<.5?.15:1.5):1.5):F.ph==='flee'&&F.t<.5?R():1;u.uTC.value.set(20*q,18*q,13.5*q)}
     const q=u.uTP.value.clone().project(this.g.cam),gl=this.g.p.glare.value,k=clamp(u.uTD.value.dot(new T.Vector3().subVectors(this.g.cam.position,u.uTP.value).normalize()));gl.set(q.x*.5+.5,q.y*.5+.5,q.z<1&&facing?Math.pow(k,10)*clamp(6/Math.max(gap,2.2),.4,1.3)*.30:0,0)}
   // 最後: 自分の手が、前の人の目を覆う
   reach(){const F=this.finale,w=this.w,au=this.au,m=this.man;this.moveLock=this.lookLock=true;const y0=this.p.yaw,p0=this.p.pitch;this.tween(1.1,t=>{this.p.yaw=mix(y0,y0-wrap(y0),ease(t));this.p.pitch=mix(p0,-.30,ease(t))});au.t.bed0=0;au.t.hum=.1;au.t.bed2=.3;
@@ -228,7 +249,7 @@ export class Game{
     this.after(2.95,()=>{this.tween(.5,t=>m.head.rotation.y=-ease(t)*1.0)});
     this.after(3.42,()=>{this.black_=0;this.dark=0;au.cut();au.headOn();au.play('cover',{head:true,g:1.1});w.hands.visible=false;m.g.visible=false;this.g.u.uTC.value.set(0,0,0);this.g.p.glare.value.z=0;this.state='end'});
     this.after(5.6,()=>au.play('dareda',{head:true,g:.85}));
-    this.after(9.0,()=>{S.last=clamp(F.n,0,10);S.done=1;save();const E=$('end');E.querySelector('p').textContent=endLine(F.n);this.onUI.end(true);document.exitPointerLock?.();document.body.style.cursor='';setTimeout(()=>E.querySelector('h1').classList.add('on'),300);setTimeout(()=>{E.querySelector('p').classList.add('on');this.canLeave=true},4200)});
+    this.after(9.0,()=>{S.last=clamp(F.n,0,10);S.done=1;save();const E=$('end');E.querySelector('p').textContent=endLine(F.n,F.caught,F.turns.length);this.onUI.end(true);document.exitPointerLock?.();document.body.style.cursor='';setTimeout(()=>E.querySelector('h1').classList.add('on'),300);setTimeout(()=>{E.querySelector('p').classList.add('on');this.canLeave=true},4200)});
     this.after(36,()=>{if(this.state==='end')this.toTitle()})}
   /* ================= 毎フレーム ================= */
   frame(dt){const {g,w,p,au,keys:K}=this;this.time=(this.time||0)+dt;g.u.uTime.value=this.time;
@@ -273,9 +294,9 @@ export class Game{
     // 前進の記録・引き返しへの応答
     const d=this.dist,od=O(d);if(d>this.maxD)this.maxD=d;
     if(this.maxD-d>7.5&&!zn&&!this.flip&&!this.lookLock&&this.gate<3&&d>3){this.flip=true;this.dark=0;this.torchF=0;au.play('lampoff',{g:1});au.cut();this.after(.75,()=>{ // 戻ったはずの道が、進むべき道になっている
-        const c=this.slot(),o=-p.z-c*L;p.z=-(c*L+(L-o));p.yaw+=Math.PI;this.sm.yaw+=Math.PI;p.vx*=-1;p.vz*=-1;p.x*=-1;this.inDesk();this.deskD=0;w.clearZones();for(let i=c-14;i<c+20;i++)w.slots.delete(i);w.seed+=3;if(this.gate<2&&c<9)w.placeBend(10);if(this.gate===2){if(c<27)w.placeRoom(28);if(c<40)w.placeBend(41)}w.capB=-14;this.hideE();w.chairs.forEach(c=>c.g.visible=false);w.exts.forEach(c=>c.g.visible=false);w.men.forEach(m=>m.g.visible=false);this.menSync=false;this.roll=this.winF=this.roomM=this.daru=w.fig=null;w.mora.forEach(m=>m.visible=false);w.W.set(1,0,0,0);w.voidB=false;w.dirty=true;this.scene=null;const log=lk.log,n=lk.count;log.push({t:Math.max(1,lk.backT),snap:false,ang:180});lk.state='front';lk.staged=false;lk.ang=0;this.maxD=this.dist;this.sinceLook=0;this.dieB=1e9;au.t.room=0;au.t.rate=1;this.after(.25,()=>{this.dark=1;au.uncut(.8);au.play('click',{g:.8});this.flip=false;if(this.beat)this.whisper(this.beat)})})}
+        const c=this.slot(),o=-p.z-c*L;p.z=-(c*L+(L-o));p.yaw+=Math.PI;this.sm.yaw+=Math.PI;p.vx*=-1;p.vz*=-1;p.x*=-1;this.inDesk();this.deskD=0;this.redEnd();w.clearZones();for(let i=c-14;i<c+20;i++)w.slots.delete(i);w.seed+=3;if(this.gate<2&&c<9)w.placeBend(10);if(this.gate===2){if(c<27)w.placeRoom(28);if(c<40)w.placeBend(41)}w.capB=-14;this.hideE();w.chairs.forEach(c=>c.g.visible=false);w.exts.forEach(c=>c.g.visible=false);w.men.forEach(m=>m.g.visible=false);this.menSync=false;this.roll=this.winF=this.roomM=this.daru=w.fig=null;w.mora.forEach(m=>m.visible=false);w.W.set(1,0,0,0);w.voidB=false;w.dirty=true;this.scene=null;const log=lk.log,n=lk.count;log.push({t:Math.max(1,lk.backT),snap:false,ang:180});lk.state='front';lk.staged=false;lk.ang=0;this.maxD=this.dist;this.sinceLook=0;this.dieB=1e9;au.t.room=0;au.t.rate=1;this.after(.25,()=>{this.dark=1;au.uncut(.8);au.play('click',{g:.8});this.flip=false;if(this.beat)this.whisper(this.beat)})})}
     if(lk.state==='front'&&!this.lookLock&&this.dark>.5){for(let i=0;i<this.cues.length;i++){const c=this.cues[i];if(d>=c.d){if(c.f()===1)break;this.cues.splice(i,1);break}}}
-    this.invite(d);this.forward(dt);
+    this.invite(d);this.forward(dt);this.redStep(dt);
     // 背景音の推移
     au.t.cic=lk.state==='back'||this.silence||this.sinceLook<3?0:clamp((74-od)/40);
     if(lk.state==='front'&&au.t.cover===0){const q=od<45?0:od<92?1:od<150?2:3;au.t.hum=[.55,.5,.42,.3][q];if(!this.silence){au.t.bed0+=([.95,.8,.55,.35][q]-au.t.bed0)*dt*.6;au.t.bed2+=([0,.1,.35,.75][q]-au.t.bed2)*dt*.4}const s=w.slots.get(this.slot());if(s)au.t.room=s.mod==='E'||s.mod==='H'?1:this.gateFront&&this.gate===1?3:0}
