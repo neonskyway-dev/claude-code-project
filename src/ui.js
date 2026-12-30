@@ -18,11 +18,12 @@ const TOUCH={walk:'左側をなぞる',look:'右側をなぞる',turn:'右下',f
 // 振り返って増えた音。歌のどこまで来たかを、短い間だけ見せる
 let sT=0;const SONG='だるまさんがころんだ';
 export function song(n){const e=$('song');if(!e)return;clearTimeout(sT);if(!n){e.classList.remove('on');return}e.innerHTML=[...SONG].map((c,i)=>i<n?`<i class="${i===n-1?'nw':''}">${c}</i>`:'<b></b>').join('');e.classList.add('on');sT=setTimeout(()=>e.classList.remove('on'),3400)}
+export function call(t){const e=$('song');clearTimeout(sT);e.innerHTML=`<i class="nw">${t}</i>`;e.classList.add('on');sT=setTimeout(()=>e.classList.remove('on'),2200)}
 let now='';
 export function guide(id,mode=''){const h=$('hint');if(id===now)return;now=id;if(!id){h.style.opacity=0;return}
   let [k,t]=G_[id];if(mode==='touch')k=TOUCH[id]||'';if(mode==='drag'&&id==='look')k='ドラッグ';h.innerHTML=(k?`<kbd>${k}</kbd>`:'')+`<span>${t}</span>`;h.style.opacity=1}
 const KJ='零一二三四五六七八九十';
 export const kanji=n=>n<=10?KJ[n]:n<20?'十'+KJ[n-10]:n<100?KJ[n/10|0]+'十'+(n%10?KJ[n%10]:''):'数えきれないほど';
-export const endLine=(n,c,t)=>line1(n)+(t?'\n'+(c===0?'前を歩くあなたは、一度も気づかなかった。':`前を歩くあなたに、${kanji(c)}度見つかった。`):'');
+export const endLine=(n,c,t,k=1)=>line1(n)+(k>1?`これで、${kanji(k)}人目。`:'')+(t?'\n'+(c===0?'前を歩くあなたは、一度も気づかなかった。':`前を歩くあなたに、${kanji(c)}度見つかった。`):'');
 const line1=n=>n===0?'あなたは一度も振り返らなかった。だから、ここまで近づけた。':`あなたは${n>=100?'':''}${kanji(n)}${n>=100?'':'度'}、振り返った。`;
 export {$};

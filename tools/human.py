@@ -72,13 +72,14 @@ if W=='hands':
         P,_=pose(R); q=(P[ids]-wr)@B.T
         if flip: q[:,0]*=-1
         f=[a[::-1] for a in fs] if flip else fs
-        yb=.075; k=np.clip((q[:,1]-yb)/.03,0,1); k=k*(1 if name=='handcover' else np.clip((.065-q[:,2])/.03,0,1)); q[:,1]+=(q[:,1]-yb)*(longer-1)*k; q*=sc
+        yb=.075; k=np.clip((q[:,1]-yb)/.03,0,1); k=k*(1 if name in('handcover','handwrap') else np.clip((.065-q[:,2])/.03,0,1)); q[:,1]+=(q[:,1]-yb)*(longer-1)*k; q*=sc
         v,n,t=smooth(q,f,2,tris)
         if name[4:].isdigit(): t=t[(v[t][:,:,1]>-.062).all(1)]; u,i=np.unique(t,return_inverse=True); v,n,t=v[u],n[u],i.reshape(-1,3)
         h=v[:,1]/sc; tipk=np.clip((h-.135)/.045,0,1)**1.5; c=A(.80,.765,.70)*(1-tipk[:,None])+A(.36,.05,.035)*tipk[:,None]; out(name,v,n,t,c,.08)
     op=[.02,.04,.03]; cl=[1.25,1.55,.9]; order=[2,3,4,5]
     for k in range(6):
         cu=[op if (i-1)<=k else cl for i in order]; hand(f'hand{k}',cu,.09 if k>1 else .02,[0,0,0,0] if k==5 else [.35,.55,.7,0],tris=2600)
+    hand('handwrap',[[.34,.52,.42],[.36,.54,.44],[.38,.56,.46],[.42,.60,.50]],-.035,[.02,.05,.10,0],1.36,7000,1.42)      # 指を閉じ、顔に沿って丸めた手
     hand('handcover',[[.06,.10,.12]]*4,.075,[0,.05,.1,0],1.36,11000,1.42); hand('handgrip',[[.5,.75,.45],[.55,.75,.5],[.58,.75,.5],[.6,.8,.5]],.05,[.1,.2,.2,0],1.55,4600)
 if W=='man':
     e=lambda s:'.'+s; X0=A(1,0,0);Y0=A(0,1,0);Z0=A(0,0,1)

@@ -1,4 +1,8 @@
 export const LN=48;
+// 鏡のひび。一点から走る、ほぼまっすぐな割れ目と、その枝分かれ(始点xy, 終点xy)
+const CRK=(()=>{const o=[];let s=41;const r=()=>(s=(s*16807)%2147483647)/2147483647,J=[];
+  [[.35,.62],[1.02,.45],[1.95,.50],[2.72,1.0],[3.55,1.15],[4.12,1.7],[4.86,1.6],[5.62,.8]].forEach(([a,len],n)=>{let x=0,y=0,A=a;const pt=[];for(let k=0;k<4;k++){const l=len*[.13,.27,.28,.32][k]*(.8+.4*r()),X=x+Math.cos(A)*l,Y=y+Math.sin(A)*l;o.push([x,y,X,Y]);x=X;y=Y;pt.push([X,Y,A]);if((k===1||k===2&&n%2)&&len>.6){const B=A+(r()<.5?-1:1)*(.38+.3*r()),m=len*(.25+.3*r());o.push([X,Y,X+Math.cos(B)*m,Y+Math.sin(B)*m])}A+=(r()-.5)*.34}J.push(pt)});
+  for(const [a,i,b,j] of [[0,0,1,1],[2,1,3,0],[4,0,5,1],[6,1,7,0],[3,2,4,1]])o.push([...J[a][i].slice(0,2),...J[b][j].slice(0,2)]);return o})();
 export const LIB=/*glsl*/`
 precision highp float;precision highp int;precision highp sampler2DArray;
 #define PI 3.14159265
@@ -18,11 +22,12 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.1)*.27+vn(p*4.1+3.3)*.15+vn(p*8.3+1.7)*.08;}
 // 目から見た点pが、鏡の面のどこに映るか
 vec3 mirH(vec3 p,out vec3 c){c=vec3(gC.xy,2.*uMZ-gC.z);if(floor(-p.z/5.)>uBk+.5){c=uCam;p=(uBT*vec4(p,1.)).xyz;}p.z=2.*uMZ-p.z;return c+(p-c)*((uMZ-c.z)/(p.z-c.z));}
+const vec4 CR[${CRK.length}]=vec4[${CRK.length}](${CRK.map(e=>`vec4(${e.map(x=>x.toFixed(4)).join(',')})`).join(',')});
 bool mirOut(vec3 p){vec3 c,h=mirH(p,c);return abs(h.x)>.625||abs(h.y-1.13)>1.;}
 vec3 mirT(vec3 col,vec3 p){if(uMZ==0.)return col;vec3 c,h=mirH(p,c);float d=fbm(h.xy*vec2(2.3,3.1)+4.),e=max(abs(h.x)/.62,abs(h.y-1.13)/.99);col=col*vec3(.80,.86,.81)*(1.-.45*smoothstep(.55,.80,d+smoothstep(.8,1.,e)*.35))+vec3(.0016,.0018,.0015);
  float sh=h.x*.9+h.y*.55-1.05-c.x*.5+(c.z-uMZ)*.05;col+=vec3(.0075,.0082,.0072)*(smoothstep(.13,.10,abs(sh))+.7*smoothstep(.035,.02,abs(sh-.22)));col+=vec3(.030,.033,.028)*smoothstep(.022,.004,abs(max(abs(h.x)/.62,abs(h.y-1.13)/.99)-.925));      // 硝子の照りと、面取りした縁
- if(uMZ<-150.){vec2 q=h.xy-vec2(.20,1.62);float r=length(q),a0=atan(q.y,q.x),A=(a0+3.1416+.32*sin(a0*2.+1.)+.18*sin(a0*3.+2.)+.022*sin(r*23.+a0*3.))*1.4324,id=floor(A),f=fract(A),w=.0022+.0010/(r+.2);if(id>8.)id=0.;float D=min(f,1.-f)*r/1.4324,on=step(r,.30+1.1*h1(vec2(f<.5?id:mod(id+1.,9.),3.)));float rg=.10+.13*h1(vec2(id,7.)),D2=abs(r-rg-.05*(f-.5)),D3=abs(r-rg*2.6-.10*(f-.5));float k=max(smoothstep(w,w*.25,D)*on,max(smoothstep(w,w*.2,D2),smoothstep(w,w*.2,D3)*step(.45,h1(vec2(id,9.)))));
-  col*=.80+.45*h1(vec2(id,r<rg?1.:r<rg*2.6?2.:4.));col=mix(col,vec3(.085,.092,.085),k*.8);col*=1.-.9*smoothstep(.030,.018,r);}      // 二つ目の鏡は、割れている
+ if(uMZ<-150.){vec2 q=h.xy-vec2(.20,1.62);float k=0.,gl=0.;for(int i=0;i<${CRK.length};i++){vec4 e=CR[i];vec2 a=q-e.xy,b=e.zw-e.xy;float l=dot(b,b),u=clamp(dot(a,b)/l,0.,1.),w=mix(.0034,.0016,min(length(q)*1.1,1.));vec2 g=a-b*u;float d=length(g),sd=sign(a.x*b.y-a.y*b.x);k=max(k,smoothstep(w,w*.3,d));gl=max(gl,step(0.,sd)*smoothstep(.030,.0,d)*step(.001,u)*step(u,.999));}
+  float r=length(q);k=max(k,smoothstep(.052,.0,r)*step(.42,vn(q*190.)));col=col*(1.+.55*gl)+vec3(.0035)*gl;col=mix(col,vec3(.115,.123,.115),k*.85);col*=1.-.92*smoothstep(.020,.012,r);}      // 二つ目の鏡は、割れている
  return col;}
 vec3 lampC(int s){return uLamp[((s%${LN})+${LN})%${LN}];}
 vec3 skyC(int s){return uSky[((s%${LN})+${LN})%${LN}];}vec3 sunC(int s){return uSunC[((s%${LN})+${LN})%${LN}];}
@@ -121,7 +126,7 @@ void main(){leg(float(vS));if(uMZ!=0.&&(float(vS)<uBk+.5&&vP.z<uMZ+.03||mirOut(v
  else if(m==15){al=vec3(.24,.16,.09)*(.7+.6*vn((abs(Ng.x)>.5?vP.zy:vP.xy)*180.))*(.7+.5*mid);ro=.95;}
  else if(m==16){vec2 c=(abs(Ng.x)>.5?vP.zy:abs(Ng.y)>.5?vP.xz:vP.xy)*vec2(18.);vec2 f=abs(fract(c)-.5);float fw=max(fwidth(c.x),fwidth(c.y));float g=mix(smoothstep(.45,.49,max(f.x,f.y)),.12,smoothstep(.15,.6,fw));al=mix(vec3(.24,.29,.27)*(.85+.25*mix(h1(floor(c)),.5,smoothstep(.2,.7,fw))),vec3(.10,.09,.07),g);al*=mix(vec3(.45,.36,.24),vec3(1.),smoothstep(.30,.62,big+mid*.3));ro=mix(.16,.8,g);}
  else if(m==17){float s=smoothstep(.55,.75,fbm(vP.zy*vec2(2.,3.)+4.));al=mix(vec3(.02),vec3(.16,.12,.08),s);met=.0;ro=mix(.10,.7,s);}
- else if(m==18){al=vec3(.66,.63,.54)*(.62+.5*mid);al=mix(al,vec3(.10,.17,.13),step(abs(vP.x),1.424));al*=mix(.55,1.,smoothstep(.0,.35,fbm(vP.zy*23.)));ro=.8;}
+ else if(m==18){float ux=abs(vU.x-.5);al=vec3(.70,.67,.58)*(.62+.5*mid);al=mix(al,vec3(.30,.27,.21),smoothstep(.375,.39,ux));al=mix(al,vec3(.50,.045,.035),smoothstep(.72,.74,vU.y)*step(ux,.39));float hol=smoothstep(.27,.24,ux)*smoothstep(.07,.10,vU.y)*smoothstep(.56,.53,vU.y),str=smoothstep(.40,.41,vU.y)*smoothstep(.49,.48,vU.y);al=mix(al,vec3(.02),hol*(1.-str));al=mix(al,vec3(.45,.43,.38),str*step(ux,.36)*.6);al*=mix(.55,1.,smoothstep(.0,.35,fbm(vP.zy*23.)));ro=.8;}
  else if(m==19){al=vec3(.58,.022,.018)*(.7+.5*mid);ro=.45;}
  // 微分から接空間を作る
  vec3 dp=dFdx(vP),dq=dFdy(vP);vec2 du=dFdx(vU),dv=dFdy(vU);vec3 a=cross(dq,Ng),b=cross(Ng,dp);vec3 Tn=a*du.x+b*dv.x,Bn=a*du.y+b*dv.y;float im=inversesqrt(max(max(dot(Tn,Tn),dot(Bn,Bn)),1e-12));

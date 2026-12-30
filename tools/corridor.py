@@ -124,6 +124,12 @@ def zwall(m,z,x0,x1,n,rail=True):
     w=x1-x0; m.quad((x0,0,z),(w,0,0),(0,.95,0),WAINS,(0,0,n)); m.quad((x0,.95,z),(w,0,0),(0,CE-.95,0),WALL,(0,0,n))
     for y0,y1,d in((0,.10,.022),(.93,.985,.03),(2.20,2.265,.022)): m.box((x0,y0,z),(x1,y1,z+n*d),TIMB,skip='-z' if n>0 else '+z')
 MW=.62
+def shoe(m,x,y,z,sx,yaw,L=.255,W=.050):
+    """踵を手前にした上履き。UV=(横, 縦)で、履き口・底・爪先の色は実行時に塗り分ける"""
+    t=np.array([0,.004,.03,.12,.35,.58,.78,.93,1.]); w=W*np.array([.40,.42,.68,.80,.76,.92,1.,.78,.30]); h=np.array([0,.066,.076,.078,.066,.060,.046,.034,.016]); a=np.linspace(0,np.pi,9); A_,T_=np.meshgrid(a,np.arange(9))
+    lx=t[T_]*L; lz=w[T_]*np.sign(np.cos(A_))*np.abs(np.cos(A_))**.6; ly=h[T_]*np.sin(A_)**.55
+    P=np.stack([x+sx*(lx*np.cos(yaw)-lz*np.sin(yaw)),y+ly,z+lz*np.cos(yaw)+lx*np.sin(yaw)],-1); du=np.gradient(P,axis=1); dv=np.gradient(P,axis=0); N=np.cross(du,dv); N/=np.linalg.norm(N,axis=-1,keepdims=True)+1e-9; N*=np.sign(N[4,4,1]); N[:2]=N[:2]*.4+np.array([-sx,0,0])*.8; N/=np.linalg.norm(N,axis=-1,keepdims=True)
+    m.grid(P,N,np.stack([A_/np.pi,t[T_]],-1),SHOE,.16,.25)
 def lockers(m):
     """昇降口の下駄箱。両側に並ぶ。上履きは実行時に消せるよう別の材質"""
     h=(-.35,-4.65,2.1); d=.40; shell(m,'wall',lh=[h],rh=[h]); lamp(m); rng=np.random.default_rng(8); nc,nr=10,5; w=(h[0]-h[1])/nc; y0=.12; hh=(2.04-y0)/nr
@@ -133,12 +139,10 @@ def lockers(m):
         for k in range(1,nr): y=y0+hh*k; m.box((a,y-.011,h[0]),(b,y+.011,h[1]),TIMB)
         for c in range(nc):
             for r in range(nr):
-                own=sx>0 and c==5 and r==3
-                if not own and rng.random()<.22: continue
+                if rng.random()<.22: continue
                 z=h[0]-w*(c+.5)+rng.normal(0,.018); y=y0+hh*r+.0112
                 for q in(-1,1):
-                    x=sx*(HW+.07+abs(rng.normal(0,.012))); zz=z+q*.052; mt=SHOER if own else SHOE; sk='-y,'+('+x' if sx>0 else '-x')
-                    m.box((x,y,zz-.038),(x+sx*.13,y+.050,zz+.038),mt,skip=sk); m.box((x+sx*.13,y,zz-.036),(x+sx*.23,y+.085,zz+.036),mt,skip=sk)
+                    x=sx*(HW+.035+abs(rng.normal(0,.012))); shoe(m,x,y,z+q*.062,sx,rng.normal(0,.06))
 def corner(m):
     """右へ折れる角。z=0 から入り x=2.5 へ抜ける。灯は角の中央"""
     m.quad((-HW,0,0),(2*HW,0,0),(0,0,-3.8),FLOOR,(0,1,0)); m.quad((HW,0,-1.2),(1.2,0,0),(0,0,-2.6),FLOOR,(0,1,0))
