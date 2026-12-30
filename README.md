@@ -39,8 +39,7 @@
 ## 構成
 - `src/game.js` 振り返り検知 `LookTracker`、十の拍、道中の出来事、スケア、終幕
 - `src/world.js` 廊下スロット・曲がり角と教室(計算はまっすぐな座標のまま、角の先だけ表示を90度回す)・扉・文字・存在・人物 / `src/shaders.js`・`gfx.js` 描画 / `src/audio.js` 立体音響
-- `tools/` 校舎の形状とGIベイク(`corridor.py`/`bake.py`)、Blenderでの布シミュレーションと人体(`human.py`、bpyが必要)、だるまの顔(`daruma.py`)、音加工(`audio.py`)。結果は `assets/pack.bin` に収録済みで、通常は再実行不要
-python tools/manhead.py <作業フォルダ>      # 前を歩く人の髪・目・詰襟・釦
+- `tools/` 校舎の形状とGIベイク(`corridor.py`/`bake.py`)、Blenderでの布シミュレーションと人体(`human.py`、bpyが必要)、前を歩く人の髪・目・詰襟(`manhead.py`)、だるまの顔(`daruma.py`)、音加工(`audio.py`)。結果は `assets/pack.bin` に収録済みで、通常は再実行不要
 - `npm install && npm run build` で公開版 `dist/`(画面と素材を分け、読み込みの進み具合を表示)と1ファイル版 `offline/index.html` を再生成、`npm test` で自動プレイヤーの通し検証(Playwrightが必要)。`test/follow.mjs` は画面の案内だけに従って結末まで行けるかの検証、`test/zfuzz.mjs` は曲がり角と教室ででたらめに動いても壁を抜けず詰まらないかの検証、`test/onigokko.mjs` は終幕で止まる人・走る人の違いの検証、`test/clues.mjs` は話の手がかり(糸・鏡・手)の撮影
 
 ## 素材
