@@ -52,6 +52,15 @@ def smooth(v,f,lv,tris):
     o=newmesh(v,f); s=o.modifiers.new('s','SUBSURF'); s.levels=lv; d=o.modifiers.new('d','DECIMATE'); 
     for p in o.data.polygons: p.use_smooth=True
     n0=sum(len(q)-2 for q in f)*4**lv; d.ratio=min(1,tris/n0); return ev(o)
+def fingeruv(v,bn):
+    """u: 付け根0→関節1,2→先3(掌は-1) / v: 指の幅を±1とした横の位置"""
+    best=np.full(len(v),9.); uv=np.zeros((len(v),2)); 
+    for b in bn:
+        tipd=((v-b[3])@nrm(b[3]-b[2])); 
+        for j in range(3):
+            d=b[j+1]-b[j]; L=np.linalg.norm(d); d=d/L; s=(v-b[j])@d/L; lo=-.25 if j==0 else 0; sc_=np.clip(s,lo,1.25 if j==2 else 1); r=v-b[j]-np.outer(sc_*L,d); D=np.linalg.norm(r,axis=1); k=(D<best)&(D<.028); X=nrm(np.cross(d,A(0,0,1)))
+            best[k]=D[k]; uv[k,0]=j+sc_[k]; uv[k,1]=(r[k]@X)/.0125
+    uv[best>8.5,0]=-1; return uv
 if W=='hands':
     S='L'; wr=head('wrist.'+S); fb=[f'finger{i}-{j}.{S}' for i in range(1,6) for j in(1,2,3)]
     Y=nrm(head(f'finger3-1.{S}')-wr); side=head(f'finger2-1.{S}')-head(f'finger5-1.{S}'); Z=nrm(np.cross(Y,side)); tip=tail(f'finger3-3.{S}')
@@ -69,13 +78,20 @@ if W=='hands':
             for j in(1,2,3): R[f'finger{i}-{j}.{S}']=rot(ax,c[j-1])@(rot(Z,spread*(i-3.4)*(1 if not flip else -1)*-1) if j==1 else np.eye(3))
         td=nrm(tail(f'finger1-3.{S}')-head(f'finger1-1.{S}')); ta=nrm(np.cross(td,Z))
         for j in(1,2,3): R[f'finger1-{j}.{S}']=rot(ta,thumb[j-1])@(rot(Y,thumb[3]) if j==1 else np.eye(3))
-        P,_=pose(R); q=(P[ids]-wr)@B.T
+        P,mt=pose(R); q=(P[ids]-wr)@B.T
+        bn=[]          # 指の骨(姿勢後)。節の皺と爪の位置決めに使う
+        for i in range(1,6):
+            m=[mt(f'finger{i}-{j}.{S}') for j in(1,2,3)]; pt=[m[j]@np.r_[head(f'finger{i}-{j+1}.{S}'),1] for j in range(3)]+[m[2]@np.r_[tail(f'finger{i}-3.{S}'),1]]; bn.append([(x[:3]-wr)@B.T for x in pt])
+        bn=np.array(bn)
+        if flip: bn[...,0]*=-1
         if flip: q[:,0]*=-1
         f=[a[::-1] for a in fs] if flip else fs
         yb=.075; k=np.clip((q[:,1]-yb)/.03,0,1); k=k*(1 if name in('handcover','handwrap') else np.clip((.065-q[:,2])/.03,0,1)); q[:,1]+=(q[:,1]-yb)*(longer-1)*k; q*=sc
+        kb=np.clip((bn[...,1]-yb)/.03,0,1); bn[...,1]+=(bn[...,1]-yb)*(longer-1)*kb; bn*=sc
         v,n,t=smooth(q,f,2,tris)
         if name[4:].isdigit(): t=t[(v[t][:,:,1]>-.062).all(1)]; u,i=np.unique(t,return_inverse=True); v,n,t=v[u],n[u],i.reshape(-1,3)
         h=v[:,1]/sc; tipk=np.clip((h-.135)/.045,0,1)**1.5; c=A(.80,.765,.70)*(1-tipk[:,None])+A(.36,.05,.035)*tipk[:,None]; out(name,v,n,t,c,.08)
+        if name in('handcover','handwrap'): z=dict(np.load(f'{OUT}/{name}.npz')); np.savez(f'{OUT}/{name}.npz',**z,uv=fingeruv(v,bn))
     op=[.02,.04,.03]; cl=[1.25,1.55,.9]; order=[2,3,4,5]
     for k in range(6):
         cu=[op if (i-1)<=k else cl for i in order]; hand(f'hand{k}',cu,.09 if k>1 else .02,[0,0,0,0] if k==5 else [.35,.55,.7,0],tris=2600)

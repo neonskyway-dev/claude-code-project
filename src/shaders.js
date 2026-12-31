@@ -7,7 +7,7 @@ export const LIB=/*glsl*/`
 precision highp float;precision highp int;precision highp sampler2DArray;
 #define PI 3.14159265
 uniform vec3 uLamp[${LN}],uSky[${LN}],uSunC[${LN}];uniform vec3 uSunD;uniform vec2 uFig;uniform vec4 uOc[5];uniform float uTime,uAmb;uniform vec3 uCam;
-uniform vec3 uTP,uTD,uTC;uniform vec4 uTK;            // 懐中電灯: 位置/向き/色, (cosOuter,cosInner,ambientFill,shadow)
+uniform vec3 uTP,uTD,uTC;uniform vec4 uTK;uniform float uTN;            // 懐中電灯: 位置/向き/色, (cosOuter,cosInner,ambientFill,shadow)
 uniform sampler2D uSh;uniform mat4 uShM;
 // 曲がり角: 計算はすべて「まっすぐ伸ばした廊下」の座標で行い、角の向こう側だけ表示位置を90度回す。uBk=角のスロット(無ければ-1) uLeg=自分がどちら側か
 uniform float uBk,uLeg;uniform mat4 uBT,uBI;uniform vec3 uCamO,uTPO,uTDO;uniform vec2 uRm;     // uRm=通り抜ける教室のスロット範囲
@@ -57,7 +57,7 @@ vec3 torch(vec3 p,vec3 N,vec3 V,vec3 al,float ro,vec3 f0){
   vec3 L=gT-p;float d2=dot(L,L),d=sqrt(d2);L/=d;float c=dot(-L,gD);float s=smoothstep(uTK.x,uTK.y,c);if(s<=0.||uTC.r<=0.)return vec3(0.);
   float ring=acos(clamp(c,-1.,1.));s*=.985+.015*cos(ring*40.);s*=.72+.28*smoothstep(uTK.y,1.,c);
   float nl=max(dot(N,L),0.);vec3 H=normalize(L+V);float a=max(ro*ro,.03),nv=max(dot(N,V),.03);
-  return uTC*s*torchSh(p)*nl/(d2+1.3)*(al+fres(f0,max(dot(V,H),0.))*min(ggx(max(dot(N,H),0.),a)*vis(nv,nl,a),4.));}
+  return uTC*s*torchSh(p)*nl/(d2+1.3+uTN*14.*exp(-d2*.30))*(al+fres(f0,max(dot(V,H),0.))*min(ggx(max(dot(N,H),0.),a)*vis(nv,nl,a),4.));}
 `;
 export const WARP=/*glsl*/`
 uniform vec4 uW;uniform float uPl;
@@ -170,7 +170,22 @@ void main(){leg(floor(-vP.z/5.));if(uMZ!=0.&&mirOut(vP))discard;vec3 N=normalize
   else if(uK.x==3.){al*=t*vec3(.70,.58,.50);ro=n.z*.5+.2;}
   else{al*=dot(t,vec3(.33))/.6;ro=clamp(ro+n.z*.2-.1,.1,1.);}
   vec3 up=abs(N.y)<.9?vec3(0,1,0):vec3(1,0,0);vec3 T=normalize(cross(up,N));N=normalize(N+(T*(n.x-.5)+cross(N,T)*(n.y-.5))*1.1);}
- if(uK.z>.5){vec3 q=vO*vec3(78.);vec2 u=q.xy+q.z*vec2(.7,.4),i=floor(u),f=fract(u);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),r=g+vec2(h1(i+g),h1(i+g+31.))-f;float d=dot(r,r);if(d<a){b=a;a=d;}else b=min(b,d);}float cr=smoothstep(.05,.0,sqrt(b)-sqrt(a))*smoothstep(.44,.66,fbm(vO.xy*13.+vO.z*9.));float tp=step(vCol.g,vCol.r*.5),hu=mix(smoothstep(0.,.6,uHu),smoothstep(.5,1.,uHu),tp);al*=1.-.62*cr*vec3(.8,.92,1.)*(1.-hu);al=mix(al,vec3(.46,.27,.185)*(.85+.3*fbm(vO.xy*30.)),hu);al*=.86+.22*fbm(vO.xy*21.+vO.z*17.);ro=.30+.35*cr;}
+ if(uK.z>.5){vec3 q=vO*vec3(78.);vec2 u=q.xy+q.z*vec2(.7,.4),i=floor(u),f=fract(u);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),r=g+vec2(h1(i+g),h1(i+g+31.))-f;float d=dot(r,r);if(d<a){b=a;a=d;}else b=min(b,d);}float cr=smoothstep(.05,.0,sqrt(b)-sqrt(a))*smoothstep(.44,.66,fbm(vO.xy*13.+vO.z*9.));float tp=step(vCol.g,vCol.r*.5),hu=mix(smoothstep(0.,.6,uHu),smoothstep(.5,1.,uHu),tp);al*=1.-.62*cr*vec3(.8,.92,1.)*(1.-hu);al=mix(al,vec3(.46,.27,.185)*(.85+.3*fbm(vO.xy*30.)),hu);al*=.86+.22*fbm(vO.xy*21.+vO.z*17.);ro=.30+.35*cr;
+#ifdef SKINUV
+  if(uHu>.02){float f=vU.x,pm=step(0.,vNo.z),h=0.,dk=0.,rd=0.,ww=.5+.5*vn(vO.xy*160.);      // f: 指の節(0=付け根,1,2=関節,3=先) / vU.y: 爪の横幅
+   bool th=vO.x<-.035&&vO.y<.150&&f>-.5&&vO.y<.150+(vO.x+.035)*.2;
+   for(int j=0;j<3;j++){if(j==0&&(th||pm<.5))continue;float e=f-(j==0?.46:float(j))-.02*sin(vU.y*2.+float(j)*2.);float a=exp(-e*e*1100.)+.65*exp(-(e-.10)*(e-.10)*1600.)+(1.-pm)*.55*exp(-(e+.09)*(e+.09)*1600.);a*=smoothstep(-.3,.1,f);h-=a*ww;dk+=a*ww;rd+=exp(-e*e*24.);}
+   if(pm>.5&&f<.4){vec2 q=vO.xy;float n0=(vn(q*70.)-.5)*.004;
+    float l1=length(q-vec2(-.065,.050))-.060+n0,l2=q.y-.092+.36*q.x+1.6*q.x*q.x+n0,l3=q.y-.123+.36*q.x-2.6*q.x*q.x+n0,l4=q.y-.004-2.*q.x*q.x+n0*.6,l5=q.y+.005-2.*q.x*q.x-n0*.6;
+    float a=exp(-l1*l1*4e5)*step(-.062,q.x)*smoothstep(.0,.025,q.y)+exp(-l2*l2*5e5)*.9*smoothstep(-.047,-.036,q.x)*smoothstep(.042,.015,q.x)+exp(-l3*l3*5e5)*.85*smoothstep(-.022,-.005,q.x)+.6*exp(-l4*l4*5e5)+.45*exp(-l5*l5*5e5);h-=a*ww;dk+=a*ww*.9;}
+   float fine=fbm(vO.xy*vec2(330.,210.)+vO.z*200.);h+=fine*.35;
+   float nx=vU.y/.60,ny=(f-2.62)/.27,nl=(1.-pm)*step(1.8,f)*(1.-smoothstep(.86,1.,pow(abs(nx),3.)+pow(abs(ny),3.))),rim=(1.-pm)*step(1.8,f)*exp(-pow((pow(abs(nx),3.)+pow(abs(ny),3.)-1.05)*3.2,2.));h-=rim*.9;
+   vec3 sk=vec3(1.)-vec3(.30,.55,.60)*min(dk,1.)*.62;sk*=mix(vec3(1.),vec3(1.10,.86,.82),clamp(rd*.45+smoothstep(2.4,3.,f)*.5*pm,0.,1.));sk*=.90+.2*fine;sk*=mix(vec3(1.),vec3(.86,.97,.98),smoothstep(.52,.70,fbm(vO.xy*vec2(26.,9.)+7.))*.7);
+   sk=mix(sk,vec3(1.12,1.02,1.05)+vec3(.35,.45,.45)*smoothstep(.70,.92,ny),nl);sk*=1.-.45*rim;
+   al*=mix(vec3(1.),sk,uHu);ro=mix(ro,mix(.52,.20,nl),uHu);
+   vec3 px=dFdx(vP),py=dFdy(vP),r1=cross(py,N),r2=cross(N,px);float dt=dot(px,r1);h*=.00055*uHu;vec3 gr=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);N=normalize(abs(dt)*N-gr);}
+#endif
+ }
  if(uWin>.5&&uWin<1.5&&vO.x>.085&&vO.x<.815&&vO.y>.93&&vO.y<1.87&&abs(vO.z)<.012){float w=vn(vO.xy*vec2(9.,5.));al=vec3(.055,.058,.05);ro=.20+.2*w;emi=uEmi*(.6+.5*w)+skyC(int(floor(-vP.z/5.)))*.012;}
  if(!gl_FrontFacing&&dot(N,V)<0.)N=-N;
  vec3 f0=vec3(uK.z>.5?.032:.04),col=vec3(0.);int s=int(floor(-vP.z/5.));

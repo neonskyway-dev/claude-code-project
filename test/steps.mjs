@@ -1,0 +1,4 @@
+import {open,run} from './h.mjs';const {b,p,err}=await open();
+for(const [beat,red,z] of [[1,20,14],[3,12,45],[5,6.6,86],[7,2.9,140],[8,2.3,160]])for(const turn of [0,1]){await p.evaluate(([bt,rd,z])=>{const G=__G;G.start();G.w.reset(11);G.w.capF=51;G.gate=2;G.beat=bt;G.redD=rd;G.p.z=-z;G.maxD=z;G.cues=[];G.pass=()=>{};G.ign=9;G._L=[];const o=G.au._o||(G.au._o=G.au.play.bind(G.au));G.au.play=(n,q={})=>{if(/^(step|bare)\d/.test(n)&&q.pos)G._L.push([+(G.T0||0).toFixed(2),+(q.pos[2]-G.p.z).toFixed(1),+(q.g||1).toFixed(2)]);return o(n,q)}},[beat,red,z]);await run(p,5);
+await run(p,3,{KeyW:1},'');await p.evaluate(()=>{__G._L=[]});await run(p,.35,{KeyW:0},'G.T0=t');if(turn)await run(p,.4,{},'G.T0=t+.35;G.p.yaw=Math.min(2.9,t*8)');await run(p,3,{},`G.T0=t+${turn?.75:.35}`);console.log('拍'+beat,turn?'すぐ振り返る':'立ち止まる',JSON.stringify(await p.evaluate(()=>__G._L)))}
+console.log(err.slice(0,3));await b.close();

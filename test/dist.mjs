@@ -1,0 +1,5 @@
+import {open,run} from './h.mjs';import {createRequire} from 'node:module';const {b,p,err}=await open();const step=+process.argv[2]||9;
+const turn=(to,s)=>run(p,s,{},`if(t===0)G._y=G.p.yaw;const k=Math.min(1,t/${s}*1.05);G.p.yaw=G._y+(${to}-G._y)*k*k*(3-2*k)`);
+await p.evaluate(()=>{const G=__G;G.start();G.w.reset(11);G.w.capF=51;G.gate=2;G.cues=[];G.pass=()=>{}});await run(p,5);const L=[];let last=99,bad=0;
+for(let z=5;z<172;z+=step){await p.evaluate(z=>{const G=__G;if(G.state!=='play')return;G.p.z=-z;G.maxD=Math.max(G.maxD,z);G.w.capB=-14;G.w.capF=60;G.cues=[];G.ign=0},z);await run(p,2);await turn(3.14159,.7);await run(p,.4);const q=async()=>p.evaluate(()=>{const G=__G,e=G.w.entity;return[G.beat,e.g.visible&&e.z>G.p.z?+(e.z-G.p.z).toFixed(2):null,G.scene?.beat||0,+G.heard().toFixed(1),G.look_.state,+G.dark.toFixed(1)]});const a=await q();await run(p,1.6);const c=await q();for(const x of[a,c])if(x[1]!=null){if(x[1]>last+.02)bad++;last=x[1]}L.push(z+': 拍'+a[0]+(a[2]?'':'(間)')+' '+a[1]+'→'+c[1]+' 足音'+c[3]);await turn(0,.6);await run(p,3)}
+console.log(L.join('\n'),'\n遠ざかった回数',bad,err.slice(0,3));await b.close();
