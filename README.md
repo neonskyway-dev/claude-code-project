@@ -5,6 +5,8 @@
 ## 遊び方
 **ブラウザで遊ぶ: https://neonskyway-dev.github.io/claude-code-project/**
 
+公開ページは`main`へのプッシュで自動更新。Cloudflare Pagesにつなぐ場合は、ビルドコマンド`npm run build`、出力ディレクトリ`dist`(公開先のURLはビルド時に自動で入る)。
+
 手元で動かす場合: このリポジトリには完成ファイルを含めていません。まず `npm install && npm run build` を実行し、できた `offline/index.html` をPCのブラウザ(Chrome / Edge / Firefox / Safariの最新版、WebGL2)で開くだけ。サーバーもネット接続も不要。**ヘッドホン推奨。**
 
 | 操作 | |
