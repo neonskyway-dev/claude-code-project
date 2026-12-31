@@ -32,10 +32,11 @@ export class Audio{
   headOn(){if(!this.ok)return;const t=this.c.currentTime;this.head.gain.cancelScheduledValues(t);this.head.gain.setTargetAtTime(1,t,.004)}
   frame(cam,lamps){if(!this.ok)return;const c=this.c,t=c.currentTime,L=c.listener,p=cam.p,f=cam.f;this.lis=p;
     if(L.positionX){L.positionX.value=p[0];L.positionY.value=p[1];L.positionZ.value=p[2];L.forwardX.value=f[0];L.forwardY.value=f[1];L.forwardZ.value=f[2];L.upX.value=0;L.upY.value=1;L.upZ.value=0}else{L.setPosition(...p);L.setOrientation(...f,0,1,0)}
-    const k=(a,v,s=.25)=>a.setTargetAtTime(v,t,s),T=this.t,q=1-T.sil;
-    for(const b of ['bed0','bed1','bed2']){k(this.loops[b].g.gain,T[b]*q*{bed0:.27,bed1:.42,bed2:.36}[b],T.sil>.5?.12:.5);k(this.loops[b].s.playbackRate,T.rate,.35)}
+    const k=(a,v,s=.25)=>a.setTargetAtTime(v,t,s),T=this.t,q=(1-T.sil)*(1-.75*(T.hush||0));     // hush: 立ち止まった時、周りの音が引いて足音だけが残る
+
+    for(const b of ['bed0','bed1','bed2']){k(this.loops[b].g.gain,T[b]*q*{bed0:.27,bed1:.42,bed2:.36}[b],T.sil>.5?.12:T.hush?.16:.5);k(this.loops[b].s.playbackRate,T.rate,.35)}
     k(this.loops.cicada.g.gain,(T.cic||0)*q*.075,T.cic>.01?1.4:.03);
-    this.hums.forEach((h,i)=>{const l=lamps[i];if(l){this.sp(h.p,0,2.5,l.z);k(h.g.gain,l.v*T.hum*q*.45,.03);k(h.s.playbackRate,l.r||1,.1)}else k(h.g.gain,0,.05)});
+    this.hums.forEach((h,i)=>{const l=lamps[i];if(l){this.sp(h.p,0,2.5,l.z);k(h.g.gain,l.v*T.hum*q*.45,T.hush?.14:.03);k(h.s.playbackRate,l.r||1,.1)}else k(h.g.gain,0,.05)});
     this.rv.forEach((g,i)=>k(g.gain,(i===T.room?[.55,.62,.8,.7][i]:0)*(1-T.sil*.96),.09));k(this.lpf.frequency,T.cover>0?190+(1-T.cover)*6000:20000,.04)}
   setVol(v){this.vol=v;if(this.ok)this.out.gain.setTargetAtTime(this.paused?v*.0:v,this.c.currentTime,.05)}
   pause(p){this.paused=p;if(this.ok){this.setVol(this.vol);if(p)setTimeout(()=>this.paused&&this.c.suspend(),250);else this.c.resume()}}

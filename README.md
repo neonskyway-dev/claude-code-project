@@ -3,7 +3,7 @@
 夕暮れの木造校舎の廊下を歩くだけの、一人称3D短編ホラー。所要4〜8分。ゲームオーバーなし、エンディングは1つ。
 
 ## 遊び方
-**ブラウザで遊ぶ: https://neonskyway-dev.github.io/claude-code-project/**
+**ブラウザで遊ぶ: https://furikaeruna.pages.dev/**
 
 公開ページは`main`へのプッシュで自動更新。Cloudflare Pagesにつなぐ場合は、ビルドコマンド`npm run build`、出力ディレクトリ`dist`(公開先のURLはビルド時に自動で入る)。
 
